@@ -1,0 +1,1144 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#3b2f25">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>שחמט עם קפבלנקה</title>
+<style>
+:root{
+  --bg:#f6f1e7;--panel:#fffdf8;--ink:#2b2420;--muted:#7a6e63;--line:#e3d8c6;
+  --accent:#8a5a2b;--accent2:#b5793c;--good:#2f7d4a;--bad:#b23b2e;--warn:#b7791f;
+  --light:#f0d9b5;--dark:#b58863;--hl:rgba(255,215,0,.45);--sel:rgba(40,120,220,.45);
+  --box:#fbf3e2;--boxline:#e2c99a;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){--bg:#1d1916;--panel:#27221e;--ink:#efe6da;--muted:#a99b8c;--line:#3b342d;--accent:#d49a5c;--accent2:#e0ac72;--box:#302719;--boxline:#5c4a2c;}
+}
+:root[data-theme="dark"]{--bg:#1d1916;--panel:#27221e;--ink:#efe6da;--muted:#a99b8c;--line:#3b342d;--accent:#d49a5c;--accent2:#e0ac72;--box:#302719;--boxline:#5c4a2c;}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Arial,"Noto Sans Hebrew",sans-serif;font-size:17px;line-height:1.55;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+.app{max-width:560px;margin:0 auto;padding:0 12px calc(env(safe-area-inset-bottom) + 16px)}
+header.top{display:flex;align-items:center;gap:8px;padding:10px 0 8px;position:sticky;top:0;background:var(--bg);z-index:5}
+header.top h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{border:1px solid var(--line);background:var(--panel);border-radius:10px;min-width:42px;height:42px;padding:0 10px;cursor:pointer;font-size:18px}
+.btn{border:0;background:var(--accent);color:#fff;border-radius:12px;padding:11px 16px;cursor:pointer;font-weight:600;font-size:16px}
+.btn.sec{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.btn.small{padding:7px 12px;font-size:15px;border-radius:10px}
+.btn:disabled{opacity:.45;cursor:default}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.card h2{margin:0 0 6px;font-size:18px}
+.muted{color:var(--muted);font-size:15px}
+.home-title{text-align:center;margin:18px 0 6px}
+.home-title .big{font-size:26px;font-weight:800}
+.menu{display:grid;gap:10px;margin-top:12px}
+.menu button{text-align:right;display:flex;gap:12px;align-items:center;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:14px;cursor:pointer}
+.menu .ic{font-size:28px;width:40px;text-align:center}
+.menu b{display:block;font-size:17px}
+.progressbar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}
+.progressbar>div{height:100%;background:var(--good)}
+/* lessons list */
+.chap{margin:14px 0 4px;font-weight:700;color:var(--accent)}
+.lesson-item{display:flex;align-items:center;gap:10px;width:100%;text-align:right;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:6px 0;cursor:pointer}
+.lesson-item .num{min-width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--line);font-size:14px;font-weight:700}
+.lesson-item.done .num{background:var(--good);color:#fff}
+.lesson-item .t{flex:1}
+.lesson-item small{display:block;color:var(--muted);font-size:14px}
+/* board */
+.boardwrap{position:relative;width:100%;max-width:520px;margin:0 auto;direction:ltr;user-select:none;-webkit-user-select:none;touch-action:none}
+.board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1/1;width:100%;border-radius:6px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.sq{position:relative}
+.sq.l{background:var(--light)}.sq.d{background:var(--dark)}
+.sq.last::before{content:"";position:absolute;inset:0;background:var(--hl)}
+.sq.sel::before{content:"";position:absolute;inset:0;background:var(--sel)}
+.sq.hint::before{content:"";position:absolute;inset:0;background:rgba(46,160,90,.55)}
+.sq.bad::before{content:"";position:absolute;inset:0;background:rgba(200,40,40,.5)}
+.sq.chk{background:radial-gradient(circle,rgba(255,0,0,.85) 0%,rgba(255,0,0,.35) 45%,transparent 75%)}
+.sq .dot{position:absolute;left:50%;top:50%;width:28%;height:28%;transform:translate(-50%,-50%);border-radius:50%;background:rgba(20,20,20,.28);pointer-events:none}
+.sq .ring{position:absolute;inset:4%;border-radius:50%;border:5px solid rgba(20,20,20,.25);pointer-events:none}
+.sq svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sq .cf,.sq .cr{position:absolute;font-size:10px;font-weight:700;opacity:.75;pointer-events:none;font-family:Arial,sans-serif}
+.sq .cf{right:3px;bottom:1px}.sq .cr{left:3px;top:1px}
+.sq.l .cf,.sq.l .cr{color:var(--dark)}.sq.d .cf,.sq.d .cr{color:var(--light)}
+.drag{position:fixed;pointer-events:none;z-index:50;transform:translate(-50%,-50%)}
+.drag svg{width:100%;height:100%}
+.promo{position:absolute;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:10}
+.promo div{background:var(--panel);border-radius:12px;padding:10px;display:flex;gap:6px}
+.promo button{width:64px;height:64px;border:1px solid var(--line);border-radius:10px;background:var(--light);cursor:pointer;padding:4px}
+.promo svg{width:100%;height:100%}
+/* lesson */
+.steppanel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px;min-height:120px}
+.blocktitle{font-weight:700;color:var(--accent);font-size:15px;margin-bottom:4px}
+.mvhead{font-size:22px;font-weight:800;margin:2px 0 4px}
+.steppanel p{margin:6px 0}
+.principle{background:var(--box);border:1px solid var(--boxline);border-right:5px solid var(--accent2);border-radius:10px;padding:8px 10px;margin:8px 0;font-weight:600}
+.mv{direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-weight:600}
+.fig{font-family:"Segoe UI Symbol","Noto Sans Symbols2","DejaVu Sans",Arial,sans-serif;font-weight:400}
+.var{display:block;width:100%;text-align:right;background:var(--box);border:1px dashed var(--boxline);border-radius:10px;padding:8px 10px;margin:8px 0;cursor:pointer;line-height:1.7}
+.var.active{border-style:solid;border-color:var(--accent)}
+.var .vm{display:inline-block;padding:0 3px;border-radius:5px;cursor:pointer}
+.var .vm.cur{background:var(--accent);color:#fff}
+.varbar{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:8px}
+.nav{display:flex;gap:8px;margin-top:10px;align-items:center}
+.nav .btn{flex:1}
+.stepcount{font-size:13px;color:var(--muted);text-align:center;margin-top:6px}
+.feedback{margin-top:8px;padding:8px 10px;border-radius:10px;font-weight:700}
+.feedback.ok{background:rgba(47,125,74,.13);color:var(--good)}
+.feedback.no{background:rgba(178,59,46,.12);color:var(--bad)}
+.quizask{font-weight:700;color:var(--accent);font-size:18px}
+.movestrip{direction:ltr;text-align:left;font-size:14px;color:var(--muted);margin-top:8px;line-height:1.8;max-height:5.4em;overflow:auto}
+.movestrip span{padding:1px 3px;border-radius:4px}
+.movestrip span.cur{background:var(--accent);color:#fff}
+/* play */
+.status{text-align:center;font-weight:700;margin:8px 0;min-height:1.6em}
+.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.controls .btn{padding:10px 4px;font-size:15px}
+.movelist{direction:ltr;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:10px;font-size:15px;max-height:9em;overflow:auto;line-height:1.8}
+.movelist .n{color:var(--muted);margin-left:6px}
+.movelist .m{padding:1px 4px;border-radius:4px}
+.movelist .m.cur{background:var(--accent);color:#fff}
+.movelist .m.q1{color:var(--warn)} .movelist .m.q2{color:var(--bad)} .movelist .m.q3{color:var(--bad);font-weight:800}
+.goal{background:var(--box);border:1px solid var(--boxline);border-radius:12px;padding:10px 12px;margin:8px 0;font-weight:600}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:100}
+.sheet{background:var(--panel);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);max-height:90vh;overflow:auto}
+.sheet h2{margin:0 0 10px;font-size:20px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.opts button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 12px;cursor:pointer}
+.opts button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.levels{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.levels button{padding:8px 0}
+.mistake{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.mistake:last-child{border-bottom:0}
+.mistake .what{flex:1}
+.tag{font-size:12px;border-radius:6px;padding:1px 6px;color:#fff}
+.tag.q1{background:var(--warn)}.tag.q2{background:var(--bad)}.tag.q3{background:#7a1f16}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;z-index:200;font-size:15px}
+.hidden{display:none!important}
+.small{font-size:14px}
+textarea{width:100%;font:inherit}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script src="book.js"></script>
+<script>
+'use strict';
+/* ================= Chess rules ================= */
+const ChessCore = (function () {
+  const FILES = 'abcdefgh';
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const sqName = (i) => FILES[i & 7] + (8 - (i >> 3));
+  const sqIndex = (s) => (8 - parseInt(s[1], 10)) * 8 + FILES.indexOf(s[0]);
+  const colorOf = (p) => (p === p.toUpperCase() ? 'w' : 'b');
+  const KN = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+  const KG = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+  const DIAG = [[-1,-1],[-1,1],[1,-1],[1,1]];
+  const ORTH = [[-1,0],[1,0],[0,-1],[0,1]];
+  function Game(fen) { this.load(fen || START); }
+  Game.prototype.load = function (fen) {
+    const parts = fen.trim().split(/\s+/);
+    const b = new Array(64).fill(null);
+    let i = 0;
+    for (const ch of parts[0]) { if (ch === '/') continue; if (/\d/.test(ch)) i += +ch; else b[i++] = ch; }
+    if (i !== 64) throw new Error('bad fen');
+    this.board = b; this.turn = parts[1] || 'w';
+    this.castling = parts[2] && parts[2] !== '-' ? parts[2] : '';
+    this.ep = parts[3] && parts[3] !== '-' ? sqIndex(parts[3]) : -1;
+    this.half = parts[4] ? +parts[4] : 0; this.full = parts[5] ? +parts[5] : 1;
+    let c = '';
+    if (this.castling.includes('K') && b[60] === 'K' && b[63] === 'R') c += 'K';
+    if (this.castling.includes('Q') && b[60] === 'K' && b[56] === 'R') c += 'Q';
+    if (this.castling.includes('k') && b[4] === 'k' && b[7] === 'r') c += 'k';
+    if (this.castling.includes('q') && b[4] === 'k' && b[0] === 'r') c += 'q';
+    this.castling = c;
+    this.history = []; this.positions = [this.posKey()];
+    return this;
+  };
+  Game.prototype.fen = function () {
+    let s = '';
+    for (let r = 0; r < 8; r++) {
+      let e = 0;
+      for (let f = 0; f < 8; f++) { const p = this.board[r * 8 + f]; if (!p) e++; else { if (e) { s += e; e = 0; } s += p; } }
+      if (e) s += e; if (r < 7) s += '/';
+    }
+    return s + ' ' + this.turn + ' ' + (this.castling || '-') + ' ' + (this.ep >= 0 ? sqName(this.ep) : '-') + ' ' + this.half + ' ' + this.full;
+  };
+  Game.prototype.posKey = function () { return this.fen().split(' ').slice(0, 4).join(' '); };
+  Game.prototype.kingSq = function (c) { return this.board.indexOf(c === 'w' ? 'K' : 'k'); };
+  Game.prototype.attacked = function (sq, by) {
+    const b = this.board, r = sq >> 3, f = sq & 7;
+    const at = (rr, ff) => (rr >= 0 && rr < 8 && ff >= 0 && ff < 8) ? b[rr * 8 + ff] : undefined;
+    const isBy = (p) => p && colorOf(p) === by;
+    const pr = by === 'w' ? r + 1 : r - 1;
+    for (const df of [-1, 1]) { const p = at(pr, f + df); if (isBy(p) && p.toLowerCase() === 'p') return true; }
+    for (const [dr, df] of KN) { const p = at(r + dr, f + df); if (isBy(p) && p.toLowerCase() === 'n') return true; }
+    for (const [dr, df] of KG) { const p = at(r + dr, f + df); if (isBy(p) && p.toLowerCase() === 'k') return true; }
+    for (const [dr, df] of DIAG) { let rr = r + dr, ff = f + df; while (rr >= 0 && rr < 8 && ff >= 0 && ff < 8) { const p = b[rr * 8 + ff]; if (p) { if (isBy(p) && 'bq'.includes(p.toLowerCase())) return true; break; } rr += dr; ff += df; } }
+    for (const [dr, df] of ORTH) { let rr = r + dr, ff = f + df; while (rr >= 0 && rr < 8 && ff >= 0 && ff < 8) { const p = b[rr * 8 + ff]; if (p) { if (isBy(p) && 'rq'.includes(p.toLowerCase())) return true; break; } rr += dr; ff += df; } }
+    return false;
+  };
+  Game.prototype.inCheck = function (c) { c = c || this.turn; const k = this.kingSq(c); return k >= 0 && this.attacked(k, c === 'w' ? 'b' : 'w'); };
+  Game.prototype.pseudo = function () {
+    const b = this.board, me = this.turn, opp = me === 'w' ? 'b' : 'w', mv = [];
+    const add = (from, to, extra) => mv.push(Object.assign({ from, to, piece: b[from], captured: b[to] || null }, extra || {}));
+    for (let sq = 0; sq < 64; sq++) {
+      const p = b[sq]; if (!p || colorOf(p) !== me) continue;
+      const t = p.toLowerCase(), r = sq >> 3, f = sq & 7;
+      if (t === 'p') {
+        const dir = me === 'w' ? -1 : 1, startR = me === 'w' ? 6 : 1, lastR = me === 'w' ? 0 : 7;
+        const one = sq + dir * 8;
+        const pushP = (from, to, extra) => { if ((to >> 3) === lastR) for (const pr of 'qrbn') add(from, to, Object.assign({ promotion: pr }, extra)); else add(from, to, extra); };
+        if (one >= 0 && one < 64 && !b[one]) { pushP(sq, one); const two = sq + dir * 16; if (r === startR && !b[two]) add(sq, two, { double: true }); }
+        for (const df of [-1, 1]) {
+          const ff = f + df, rr = r + dir; if (ff < 0 || ff > 7 || rr < 0 || rr > 7) continue;
+          const to = rr * 8 + ff;
+          if (b[to] && colorOf(b[to]) === opp) pushP(sq, to);
+          else if (to === this.ep) add(sq, to, { enpassant: true, captured: me === 'w' ? 'p' : 'P' });
+        }
+      } else if (t === 'n' || t === 'k') {
+        for (const [dr, df] of (t === 'n' ? KN : KG)) { const rr = r + dr, ff = f + df; if (rr < 0 || rr > 7 || ff < 0 || ff > 7) continue; const to = rr * 8 + ff; if (!b[to] || colorOf(b[to]) === opp) add(sq, to); }
+        if (t === 'k') {
+          const home = me === 'w' ? 60 : 4;
+          if (sq === home && !this.attacked(sq, opp)) {
+            const K = me === 'w' ? 'K' : 'k', Q = me === 'w' ? 'Q' : 'q';
+            if (this.castling.includes(K) && !b[home + 1] && !b[home + 2] && !this.attacked(home + 1, opp) && !this.attacked(home + 2, opp)) add(sq, home + 2, { castle: 'K' });
+            if (this.castling.includes(Q) && !b[home - 1] && !b[home - 2] && !b[home - 3] && !this.attacked(home - 1, opp) && !this.attacked(home - 2, opp)) add(sq, home - 2, { castle: 'Q' });
+          }
+        }
+      } else {
+        const dirs = t === 'b' ? DIAG : t === 'r' ? ORTH : DIAG.concat(ORTH);
+        for (const [dr, df] of dirs) { let rr = r + dr, ff = f + df; while (rr >= 0 && rr < 8 && ff >= 0 && ff < 8) { const to = rr * 8 + ff; if (b[to]) { if (colorOf(b[to]) === opp) add(sq, to); break; } add(sq, to); rr += dr; ff += df; } }
+      }
+    }
+    return mv;
+  };
+  Game.prototype._apply = function (m) {
+    const b = this.board, me = this.turn;
+    const undo = { m, castling: this.castling, ep: this.ep, half: this.half, full: this.full };
+    b[m.to] = m.promotion ? (me === 'w' ? m.promotion.toUpperCase() : m.promotion) : b[m.from];
+    b[m.from] = null;
+    if (m.enpassant) b[m.to + (me === 'w' ? 8 : -8)] = null;
+    if (m.castle) { const home = me === 'w' ? 60 : 4; if (m.castle === 'K') { b[home + 1] = b[home + 3]; b[home + 3] = null; } else { b[home - 1] = b[home - 4]; b[home - 4] = null; } }
+    let c = this.castling; const strip = (chars) => { for (const ch of chars) c = c.replace(ch, ''); };
+    if (m.piece === 'K') strip('KQ'); if (m.piece === 'k') strip('kq');
+    for (const s of [m.from, m.to]) { if (s === 63) strip('K'); if (s === 56) strip('Q'); if (s === 7) strip('k'); if (s === 0) strip('q'); }
+    this.castling = c;
+    this.ep = m.double ? (m.from + m.to) / 2 : -1;
+    this.half = (m.piece.toLowerCase() === 'p' || m.captured) ? 0 : this.half + 1;
+    if (me === 'b') this.full++;
+    this.turn = me === 'w' ? 'b' : 'w';
+    return undo;
+  };
+  Game.prototype._unapply = function (u) {
+    const b = this.board, m = u.m;
+    this.turn = this.turn === 'w' ? 'b' : 'w';
+    const me = this.turn;
+    b[m.from] = m.piece; b[m.to] = m.enpassant ? null : m.captured;
+    if (m.enpassant) b[m.to + (me === 'w' ? 8 : -8)] = m.captured;
+    if (m.castle) { const home = me === 'w' ? 60 : 4; if (m.castle === 'K') { b[home + 3] = b[home + 1]; b[home + 1] = null; } else { b[home - 4] = b[home - 1]; b[home - 1] = null; } }
+    this.castling = u.castling; this.ep = u.ep; this.half = u.half; this.full = u.full;
+  };
+  Game.prototype.moves = function () {
+    const me = this.turn, out = [];
+    for (const m of this.pseudo()) { const u = this._apply(m); if (!this.inCheck(me)) out.push(m); this._unapply(u); }
+    return out;
+  };
+  Game.prototype.san = function (m, legal) {
+    legal = legal || this.moves();
+    let s; const t = m.piece.toLowerCase();
+    if (m.castle) s = m.castle === 'K' ? 'O-O' : 'O-O-O';
+    else if (t === 'p') s = (m.captured ? FILES[m.from & 7] + 'x' : '') + sqName(m.to) + (m.promotion ? '=' + m.promotion.toUpperCase() : '');
+    else {
+      const amb = legal.filter((x) => x.piece === m.piece && x.to === m.to && x.from !== m.from);
+      let dis = '';
+      if (amb.length) {
+        const sameFile = amb.some((x) => (x.from & 7) === (m.from & 7));
+        const sameRank = amb.some((x) => (x.from >> 3) === (m.from >> 3));
+        if (!sameFile) dis = FILES[m.from & 7]; else if (!sameRank) dis = String(8 - (m.from >> 3)); else dis = sqName(m.from);
+      }
+      s = t.toUpperCase() + dis + (m.captured ? 'x' : '') + sqName(m.to);
+    }
+    const u = this._apply(m); const chk = this.inCheck(); const mate = chk && this.moves().length === 0; this._unapply(u);
+    return s + (mate ? '#' : chk ? '+' : '');
+  };
+  Game.prototype.move = function (m) {
+    const legal = this.moves(); let found = null;
+    if (typeof m === 'string') {
+      const uci = /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m);
+      const clean = (x) => x.replace(/[+#!?]/g, '');
+      for (const x of legal) {
+        if (uci) { if (sqName(x.from) + sqName(x.to) + (x.promotion || '') === m || (!m[4] && x.promotion === 'q' && sqName(x.from) + sqName(x.to) === m)) { found = x; break; } }
+        else if (clean(this.san(x, legal)) === clean(m)) { found = x; break; }
+      }
+    } else {
+      const from = typeof m.from === 'string' ? sqIndex(m.from) : m.from;
+      const to = typeof m.to === 'string' ? sqIndex(m.to) : m.to;
+      found = legal.find((x) => x.from === from && x.to === to && (!x.promotion || x.promotion === (m.promotion || 'q'))) || null;
+    }
+    if (!found) return null;
+    const san = this.san(found, legal);
+    const u = this._apply(found); u.san = san; this.history.push(u); this.positions.push(this.posKey());
+    return Object.assign({ san, uci: sqName(found.from) + sqName(found.to) + (found.promotion || '') }, found);
+  };
+  Game.prototype.undo = function () { const u = this.history.pop(); if (!u) return null; this.positions.pop(); this._unapply(u); return u; };
+  Game.prototype.insufficient = function () {
+    const pcs = this.board.map((p, i) => p && { p, i }).filter(Boolean).filter((x) => x.p.toLowerCase() !== 'k');
+    if (pcs.length === 0) return true;
+    if (pcs.length === 1 && 'nb'.includes(pcs[0].p.toLowerCase())) return true;
+    if (pcs.every((x) => x.p.toLowerCase() === 'b')) { const col = new Set(pcs.map((x) => ((x.i >> 3) + (x.i & 7)) % 2)); if (col.size === 1) return true; }
+    return false;
+  };
+  Game.prototype.status = function () {
+    const n = this.moves().length;
+    if (n === 0) return this.inCheck() ? { result: this.turn === 'w' ? '0-1' : '1-0', reason: 'mate' } : { result: '1/2-1/2', reason: 'stalemate' };
+    if (this.insufficient()) return { result: '1/2-1/2', reason: 'material' };
+    if (this.half >= 100) return { result: '1/2-1/2', reason: 'fifty' };
+    const k = this.positions[this.positions.length - 1];
+    if (this.positions.filter((x) => x === k).length >= 3) return { result: '1/2-1/2', reason: 'repetition' };
+    return null;
+  };
+  return { Game, START, sqName, sqIndex, colorOf };
+})();
+const { Game, sqName, sqIndex } = ChessCore;
+
+/* ================= Storage ================= */
+const KEY = 'capablanca-chess.v1';
+const Store = {
+  data: { done: {}, pos: {}, last: null, quiz: {}, settings: { level: 3, color: 'w', coords: true, theme: 'auto' }, game: null, stats: { games: 0, wins: 0, draws: 0, losses: 0 } },
+  load() {
+    try { const raw = localStorage.getItem(KEY); if (raw) this.data = sanitize(JSON.parse(raw), this.data); } catch (e) { /* storage unavailable */ }
+  },
+  save() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* ignore */ } },
+};
+function sanitize(d, def) {
+  const out = JSON.parse(JSON.stringify(def));
+  if (!d || typeof d !== 'object') return out;
+  const ids = new Set(BOOK.lessons.map((l) => l.id));
+  if (d.done && typeof d.done === 'object') for (const k of Object.keys(d.done)) if (ids.has(k)) out.done[k] = !!d.done[k];
+  if (d.pos && typeof d.pos === 'object') for (const k of Object.keys(d.pos)) if (ids.has(k) && Number.isInteger(d.pos[k]) && d.pos[k] >= 0) out.pos[k] = d.pos[k];
+  if (d.quiz && typeof d.quiz === 'object') for (const k of Object.keys(d.quiz)) if (/^[\w.-]+:\d+$/.test(k)) out.quiz[k] = d.quiz[k] === 1 ? 1 : 0;
+  if (typeof d.last === 'string' && ids.has(d.last)) out.last = d.last;
+  const s = d.settings || {};
+  if (Number.isInteger(s.level) && s.level >= 1 && s.level <= 10) out.settings.level = s.level;
+  if (['w', 'b', 'r'].includes(s.color)) out.settings.color = s.color;
+  if (typeof s.coords === 'boolean') out.settings.coords = s.coords;
+  if (['auto', 'light', 'dark'].includes(s.theme)) out.settings.theme = s.theme;
+  const st = d.stats || {};
+  for (const k of ['games', 'wins', 'draws', 'losses']) if (Number.isInteger(st[k]) && st[k] >= 0) out.stats[k] = st[k];
+  const g = d.game;
+  if (g && typeof g === 'object' && typeof g.start === 'string' && Array.isArray(g.moves) && g.moves.every((m) => typeof m === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m))) {
+    try { const gg = new Game(g.start); if (g.moves.every((m) => gg.move(m))) out.game = { start: g.start, moves: g.moves.slice(), level: Number.isInteger(g.level) && g.level >= 1 && g.level <= 10 ? g.level : 3, color: g.color === 'b' ? 'b' : 'w', over: !!g.over }; } catch (e) { /* drop */ }
+  }
+  return out;
+}
+Store.load();
+function applyTheme() { const t = Store.data.settings.theme; if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t); }
+applyTheme();
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
+
+/* ================= Helpers ================= */
+const $ = (sel, root) => (root || document).querySelector(sel);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const FIG = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' };
+function figSan(san) { return esc(san).replace(/^([KQRBN])/, (m, p) => '<span class="fig">' + FIG[p] + '</span>').replace(/=([QRBN])/, (m, p) => '=<span class="fig">' + FIG[p] + '</span>'); }
+const TOK = '(?:\\d+\\.(?:\\.\\.)?\\s?)?(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][1-8](?:=[QRBN])?)[+#]?[!?]{0,2}';
+const RUN_RE = new RegExp('(^|[^A-Za-z0-9])(' + TOK + '(?:\\s+' + TOK + ')*)(?![A-Za-z0-9])', 'g');
+function richText(s) {
+  // escape, then format notation runs as LTR figurine spans
+  return esc(s).replace(RUN_RE, (m, pre, run) => pre + '<span class="mv">' + run.replace(/([KQRBN])(?=[a-h1-8x])/g, (x, p) => '<span class="fig">' + FIG[p] + '</span>').replace(/=([QRBN])/g, (x, p) => '=<span class="fig">' + FIG[p] + '</span>') + '</span>');
+}
+function paragraphs(text) {
+  if (!text) return '';
+  return text.split('\n').filter((l) => l.trim()).map((l) => {
+    const t = l.trim();
+    if (t.startsWith('! ')) return '<div class="principle">' + richText(t.slice(2)) + '</div>';
+    return '<p>' + richText(t) + '</p>';
+  }).join('');
+}
+function toast(msg, ms) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), ms || 2200); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ================= Pieces (SVG) ================= */
+const PIECE_PATHS = {
+  p: '<circle cx="22.5" cy="13.5" r="5"/><path d="M19 19.5h7l-.8 2.2c3.6 2.4 5.3 6.5 5.8 12.3H14c.5-5.8 2.2-9.9 5.8-12.3z"/>',
+  r: '<path d="M12 9h4.2v3.2h4.1V9h4.4v3.2h4.1V9H33v8.4l-2.4 2.1 1.4 14.5H13l1.4-14.5L12 17.4z"/><path class="dt" d="M14.4 19.5h16.2M13.6 17.4h17.8" fill="none"/>',
+  n: '<path d="M14.5 34c-.3-5.6 1.8-9.4 6.7-12.4-3 .3-5.4 1.4-7.2 3.2-1.9-.4-3.4-1.9-3.3-3.8.7-4.7 4.4-8.6 8.8-11.3l.6-3.2 2.7 2.4c6.5.6 11.1 6.2 11.2 13.4.1 4.7-.4 8.8-1 11.7z"/><circle class="dtf" cx="19.6" cy="14.6" r="1.4"/><path class="dt" d="M12.2 21.1l1.4-.4" fill="none"/>',
+  b: '<circle cx="22.5" cy="8" r="2.6"/><path d="M22.5 10.6c-4.6 3.2-7.4 7.4-6.4 12.1.5 2.3 2 3.4 2 3.4h8.8s1.5-1.1 2-3.4c1-4.7-1.8-8.9-6.4-12.1z"/><path d="M17.3 26.1h10.4l1.6 3.1-1.5 4.8H17.2l-1.5-4.8z"/><path class="dt" d="M22.5 15v6M19.5 18h6" fill="none"/>',
+  q: '<circle cx="8.5" cy="12" r="2.4"/><circle cx="15.5" cy="8.6" r="2.4"/><circle cx="22.5" cy="7.4" r="2.4"/><circle cx="29.5" cy="8.6" r="2.4"/><circle cx="36.5" cy="12" r="2.4"/><path d="M11.5 29.5L9 14.5l6.5 9.5.1-12.5 6.9 11.6 6.9-11.6.1 12.5 6.5-9.5-2.5 15z"/><path d="M11.5 29.5c3-1.6 19-1.6 22 0l.6 4.5H10.9z"/>',
+  k: '<path class="dt" d="M22.5 4.5v7M19 8h7" fill="none" style="stroke-width:2.2"/><path d="M22.5 12.5c2.8 0 4 2.6 2.2 6.2 3.9-3.3 10.4-2.6 10.6 2.9.2 4.2-3.5 6.3-4.8 8.3H14.5c-1.3-2-5-4.1-4.8-8.3.2-5.5 6.7-6.2 10.6-2.9-1.8-3.6-.6-6.2 2.2-6.2z"/><path d="M14.5 29.9h16l.6 4.1H13.9z"/>',
+};
+function pieceSVG(p) {
+  const white = p === p.toUpperCase();
+  const t = p.toLowerCase();
+  const fill = white ? '#fbfaf6' : '#2a2522';
+  const stroke = white ? '#2a2522' : '#0f0d0c';
+  const detail = white ? '#2a2522' : '#e9e2d6';
+  return '<svg viewBox="0 0 45 45"><g fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.5" stroke-linejoin="round">' +
+    PIECE_PATHS[t].replace(/class="dt"/g, 'stroke="' + detail + '"').replace(/class="dtf"/g, 'fill="' + detail + '" stroke="none"') +
+    '<rect x="10.5" y="34.5" width="24" height="4.2" rx="1.6"/></g></svg>';
+}
+
+/* ================= Board component ================= */
+class Board {
+  constructor(el, opts) {
+    this.el = el; this.opts = opts || {}; this.flip = false; this.fen = ChessCore.START;
+    this.last = null; this.sel = null; this.marks = {}; this.interactive = false; this.game = null;
+    this.el.innerHTML = '<div class="boardwrap"><div class="board"></div></div>';
+    this.wrap = $('.boardwrap', this.el); this.grid = $('.board', this.el);
+    this.squares = [];
+    for (let i = 0; i < 64; i++) { const d = document.createElement('div'); this.grid.appendChild(d); this.squares.push(d); }
+    this.wrap.addEventListener('pointerdown', (e) => this.down(e));
+    window.addEventListener('pointermove', (e) => this.moveDrag(e));
+    window.addEventListener('pointerup', (e) => this.up(e));
+    this.swipeStart = null;
+  }
+  set(fen, last, flip) {
+    this.fen = fen; this.last = last || null; if (flip !== undefined) this.flip = flip; this.sel = null; this.marks = {};
+    this.game = new Game(fen);
+    this.render();
+  }
+  idxAt(cell) { return this.flip ? 63 - cell : cell; }
+  render() {
+    const g = this.game, coords = Store.data.settings.coords;
+    const chk = g.inCheck() ? g.kingSq(g.turn) : -1;
+    let lf = -1, lt = -1;
+    if (this.last) { lf = sqIndex(this.last.slice(0, 2)); lt = sqIndex(this.last.slice(2, 4)); }
+    const legalTo = new Set();
+    if (this.sel !== null) for (const m of g.moves()) if (m.from === this.sel) legalTo.add(m.to);
+    for (let cell = 0; cell < 64; cell++) {
+      const i = this.idxAt(cell), d = this.squares[cell];
+      const light = ((i >> 3) + (i & 7)) % 2 === 0;
+      let cls = 'sq ' + (light ? 'l' : 'd');
+      if (i === lf || i === lt) cls += ' last';
+      if (i === this.sel) cls += ' sel';
+      if (this.marks[i]) cls += ' ' + this.marks[i];
+      if (i === chk) cls += ' chk';
+      d.className = cls; d.dataset.i = i;
+      let h = '';
+      const p = g.board[i];
+      if (p && !(this.dragFrom === i)) h += pieceSVG(p);
+      if (legalTo.has(i)) h += p ? '<div class="ring"></div>' : '<div class="dot"></div>';
+      if (coords) {
+        const row = cell >> 3, col = cell & 7;
+        if (row === 7) h += '<span class="cf">' + 'abcdefgh'[i & 7] + '</span>';
+        if (col === 0) h += '<span class="cr">' + (8 - (i >> 3)) + '</span>';
+      }
+      d.innerHTML = h;
+    }
+  }
+  cellFromPoint(x, y) {
+    const r = this.grid.getBoundingClientRect();
+    if (x < r.left || y < r.top || x >= r.right || y >= r.bottom) return -1;
+    const c = Math.floor((x - r.left) / (r.width / 8)), rw = Math.floor((y - r.top) / (r.height / 8));
+    return this.idxAt(rw * 8 + c);
+  }
+  myPiece(i) {
+    const p = this.game.board[i];
+    if (!p) return false;
+    const c = ChessCore.colorOf(p);
+    return c === this.game.turn && (!this.opts.side || this.opts.side() === c || this.opts.side() === 'both');
+  }
+  down(e) {
+    if (!this.interactive) { this.swipeStart = { x: e.clientX, y: e.clientY, t: Date.now() }; return; }
+    const i = this.cellFromPoint(e.clientX, e.clientY);
+    if (i < 0) return;
+    e.preventDefault();
+    if (this.sel !== null && i !== this.sel && !this.myPiece(i)) { this.tryMove(this.sel, i); return; }
+    if (this.myPiece(i)) {
+      this.sel = i; this.dragFrom = i; this.dragMoved = false; this.downAt = { x: e.clientX, y: e.clientY };
+      this.render();
+      const r = this.grid.getBoundingClientRect();
+      const ghost = document.createElement('div'); ghost.className = 'drag';
+      ghost.style.width = ghost.style.height = (r.width / 8 * 1.1) + 'px';
+      ghost.innerHTML = pieceSVG(this.game.board[i]);
+      ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px';
+      document.body.appendChild(ghost); this.ghost = ghost;
+    } else { this.sel = null; this.render(); }
+  }
+  moveDrag(e) {
+    if (!this.ghost) return;
+    this.ghost.style.left = e.clientX + 'px'; this.ghost.style.top = e.clientY + 'px';
+    if (Math.abs(e.clientX - this.downAt.x) + Math.abs(e.clientY - this.downAt.y) > 6) this.dragMoved = true;
+  }
+  up(e) {
+    if (this.swipeStart && !this.interactive) {
+      const dx = e.clientX - this.swipeStart.x, dy = e.clientY - this.swipeStart.y;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - this.swipeStart.t < 700 && this.opts.onSwipe) this.opts.onSwipe(dx < 0 ? 'left' : 'right');
+      this.swipeStart = null; return;
+    }
+    if (!this.ghost) return;
+    this.ghost.remove(); this.ghost = null;
+    const from = this.dragFrom; this.dragFrom = null;
+    const i = this.cellFromPoint(e.clientX, e.clientY);
+    if (i >= 0 && i !== from && this.dragMoved) { this.tryMove(from, i); return; }
+    this.render();
+  }
+  tryMove(from, to) {
+    const legal = this.game.moves().filter((m) => m.from === from && m.to === to);
+    if (!legal.length) { this.sel = this.myPiece(to) ? to : null; this.render(); return; }
+    if (legal[0].promotion) { this.askPromotion(from, to); return; }
+    this.sel = null;
+    this.opts.onMove && this.opts.onMove(sqName(from) + sqName(to));
+  }
+  askPromotion(from, to) {
+    const white = this.game.turn === 'w';
+    const ov = document.createElement('div'); ov.className = 'promo';
+    ov.innerHTML = '<div>' + ['q', 'r', 'b', 'n'].map((p) => '<button data-p="' + p + '">' + pieceSVG(white ? p.toUpperCase() : p) + '</button>').join('') + '</div>';
+    ov.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
+    ov.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); ov.remove();
+      this.sel = null;
+      if (b) this.opts.onMove && this.opts.onMove(sqName(from) + sqName(to) + b.dataset.p); else this.render();
+    });
+    this.wrap.appendChild(ov);
+  }
+  mark(sq, cls) { this.marks[typeof sq === 'string' ? sqIndex(sq) : sq] = cls; this.render(); }
+  clearMarks() { this.marks = {}; this.render(); }
+}
+
+/* ================= Engine (Stockfish in a Web Worker) ================= */
+const Engine = {
+  w: null, ready: null, busy: Promise.resolve(), listeners: [],
+  init() {
+    if (this.ready) return this.ready;
+    this.ready = new Promise((resolve, reject) => {
+      try { this.w = new Worker('stockfish.js'); } catch (e) { reject(e); return; }
+      this.w.onmessage = (e) => { const line = typeof e.data === 'string' ? e.data : ''; for (const l of this.listeners.slice()) l(line); };
+      this.w.onerror = () => reject(new Error('engine'));
+      const on = (line) => { if (line === 'uciok') this.send('isready'); if (line === 'readyok') { this.listeners = this.listeners.filter((x) => x !== on); resolve(); } };
+      this.listeners.push(on);
+      this.send('uci');
+    });
+    return this.ready;
+  },
+  send(cmd) { this.w.postMessage(cmd); },
+  // returns {best, cp, mate}; cp/mate from side-to-move perspective
+  search(fen, opts) {
+    const job = async () => {
+      await this.init();
+      return new Promise((resolve) => {
+        let cp = null, mate = null;
+        const on = (line) => {
+          if (line.startsWith('info') && line.includes(' score ') && !line.includes('lowerbound') && !line.includes('upperbound')) {
+            const m = line.match(/score (cp|mate) (-?\d+)/);
+            if (m && (!/multipv (\d+)/.test(line) || / multipv 1 /.test(line + ' '))) { if (m[1] === 'cp') { cp = +m[2]; mate = null; } else { mate = +m[2]; cp = null; } }
+          } else if (line.startsWith('bestmove')) {
+            this.listeners = this.listeners.filter((x) => x !== on);
+            const best = line.split(' ')[1];
+            resolve({ best: best && best !== '(none)' ? best : null, cp, mate });
+          }
+        };
+        this.listeners.push(on);
+        this.send('setoption name Skill Level value ' + (opts.skill === undefined ? 20 : opts.skill));
+        this.send('position fen ' + fen);
+        this.send('go ' + (opts.depth ? 'depth ' + opts.depth : 'movetime ' + (opts.movetime || 800)));
+      });
+    };
+    const p = this.busy.then(job, job);
+    this.busy = p.catch(() => {});
+    return p;
+  },
+  stop() { if (this.w) this.send('stop'); },
+};
+const LEVELS = [
+  { n: 1, name: 'מתחיל מוחלט', skill: 0, depth: 1, rnd: 0.45 },
+  { n: 2, name: 'מתחיל', skill: 0, depth: 1, rnd: 0.2 },
+  { n: 3, name: 'מתחיל מתקדם', skill: 1, depth: 2, rnd: 0.05 },
+  { n: 4, name: 'חובב', skill: 3, depth: 4 },
+  { n: 5, name: 'חובב מתקדם', skill: 6, depth: 6 },
+  { n: 6, name: 'שחקן מועדון', skill: 9, depth: 8 },
+  { n: 7, name: 'מועדון חזק', skill: 12, depth: 10 },
+  { n: 8, name: 'שחקן חזק', skill: 15, depth: 12 },
+  { n: 9, name: 'מומחה', skill: 18, movetime: 1000 },
+  { n: 10, name: 'אלוף', skill: 20, movetime: 2500 },
+];
+async function engineMove(fen, level) {
+  const L = LEVELS[level - 1];
+  const g = new Game(fen);
+  const legal = g.moves();
+  if (!legal.length) return null;
+  if (L.rnd && Math.random() < L.rnd) {
+    await sleep(350);
+    // random but avoid hanging mate-in-one blunders only at higher levels: keep simple
+    const m = legal[Math.floor(Math.random() * legal.length)];
+    return sqName(m.from) + sqName(m.to) + (m.promotion || '');
+  }
+  const t0 = Date.now();
+  const r = await Engine.search(fen, { skill: L.skill, depth: L.depth, movetime: L.movetime });
+  const dt = Date.now() - t0; if (dt < 400) await sleep(400 - dt);
+  return r.best;
+}
+
+/* ================= Router / screens ================= */
+const App = { el: $('#app'), screen: null, cleanup: null };
+function go(name, arg) {
+  if (App.cleanup) { try { App.cleanup(); } catch (e) { /* ignore */ } App.cleanup = null; }
+  App.screen = name; window.scrollTo(0, 0);
+  ({ home: showHome, lessons: showLessons, lesson: showLesson, play: showPlay, practice: showPractice, settings: showSettings })[name](arg);
+}
+function header(title, back) {
+  return '<header class="top">' + (back ? '<button class="iconbtn" data-back aria-label="חזרה">→</button>' : '') + '<h1>' + esc(title) + '</h1></header>';
+}
+function bindBack(fn) { const b = $('[data-back]'); if (b) b.onclick = fn; }
+
+const LESSONS = BOOK.lessons;
+const lessonIndex = (id) => LESSONS.findIndex((l) => l.id === id);
+function chapterGroups() {
+  const out = []; let cur = null;
+  for (const l of LESSONS) { if (!cur || cur.ch !== l.ch) { cur = { ch: l.ch, items: [] }; out.push(cur); } cur.items.push(l); }
+  return out;
+}
+
+function showHome() {
+  const done = Object.keys(Store.data.done).filter((k) => Store.data.done[k]).length;
+  const total = LESSONS.length;
+  const nextL = Store.data.last ? LESSONS[lessonIndex(Store.data.last)] : LESSONS.find((l) => !Store.data.done[l.id]) || LESSONS[0];
+  const st = Store.data.stats;
+  App.el.innerHTML = '<div class="home-title"><div class="big">♞ שחמט עם קפבלנקה</div><div class="muted">לומדים שחמט לפי "יסודות השחמט" – שלב אחרי שלב</div></div>' +
+    '<div class="card"><h2>ההתקדמות שלך</h2><div class="muted">' + done + ' מתוך ' + total + ' שיעורים הושלמו</div><div class="progressbar"><div style="width:' + Math.round(done / total * 100) + '%"></div></div></div>' +
+    '<div class="menu">' +
+    '<button data-go="continue"><span class="ic">📖</span><span><b>' + (Store.data.last ? 'המשך ללמוד' : 'התחל ללמוד') + '</b><span class="muted">' + esc(nextL.title) + '</span></span></button>' +
+    '<button data-go="lessons"><span class="ic">📚</span><span><b>כל השיעורים</b><span class="muted">פרקי הספר והמשחקים המוערים</span></span></button>' +
+    '<button data-go="play"><span class="ic">♟</span><span><b>משחק נגד המחשב</b><span class="muted">' + (Store.data.game && !Store.data.game.over ? 'יש משחק פתוח – המשך' : '10 רמות, עם רמזים וניתוח אחרי המשחק') + (st.games ? ' · ' + st.wins + ' ניצחונות, ' + st.draws + ' תיקו, ' + st.losses + ' הפסדים' : '') + '</span></span></button>' +
+    '<button data-go="settings"><span class="ic">⚙️</span><span><b>הגדרות וגיבוי</b><span class="muted">תצוגה, שמירת גיבוי ושחזור</span></span></button>' +
+    '</div>';
+  App.el.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => {
+    const t = b.dataset.go;
+    if (t === 'continue') go('lesson', { id: nextL.id }); else go(t);
+  });
+}
+
+function showLessons() {
+  let h = header('שיעורים', true);
+  for (const grp of chapterGroups()) {
+    h += '<div class="chap">' + esc(grp.ch || '') + '</div>';
+    for (const l of grp.items) {
+      const done = Store.data.done[l.id];
+      const num = /^\d+$/.test(l.id) ? l.id : (l.id.startsWith('g') ? '♟' : '•');
+      h += '<button class="lesson-item' + (done ? ' done' : '') + '" data-id="' + esc(l.id) + '"><span class="num">' + (done ? '✓' : esc(num)) + '</span><span class="t">' + esc(l.title) + (l.sum ? '<small>' + esc(l.sum) + '</small>' : '') + '</span></button>';
+    }
+  }
+  App.el.innerHTML = h;
+  bindBack(() => go('home'));
+  App.el.querySelectorAll('.lesson-item').forEach((b) => b.onclick = () => go('lesson', { id: b.dataset.id }));
+}
+
+/* ---------- Lesson viewer ---------- */
+function showLesson(arg) {
+  const L = LESSONS[lessonIndex(arg.id)];
+  if (!L) { go('lessons'); return; }
+  Store.data.last = L.id; Store.save();
+  let idx = arg.step !== undefined ? arg.step : (Store.data.pos[L.id] || 0);
+  if (idx >= L.steps.length) idx = 0;
+  let quizState = null, varState = null, autoplay = null;
+  App.el.innerHTML = header(L.title, true) + '<div id="bd"></div><div class="steppanel" id="sp"></div>' +
+    '<div class="nav"><button class="btn sec" id="prev">→ הקודם</button><button class="btn sec small" id="ff" title="נגן עד ההערה הבאה">⏩</button><button class="btn" id="next">הבא ←</button></div><div class="stepcount" id="sc"></div>';
+  const board = new Board($('#bd'), { onMove: (u) => onUserMove(u), onSwipe: (dir) => { if (dir === 'left') next(); else prev(); }, side: () => 'both' });
+  bindBack(() => go('lessons'));
+  $('#prev').onclick = () => prev();
+  $('#next').onclick = () => next();
+  $('#ff').onclick = () => fastForward();
+  App.cleanup = () => { if (autoplay) clearTimeout(autoplay); };
+
+  function stepFlip(s) { return !!s.fl; }
+  function blockOf(s) { return s.bk !== undefined ? L.blocks[s.bk] : null; }
+  function moveStrip(s) {
+    if (s.bk === undefined) return '';
+    const items = [];
+    for (let j = 0; j < L.steps.length; j++) {
+      const t = L.steps[j];
+      if (t.bk !== s.bk || !t.s) continue;
+      if (j > idx) break;
+      items.push('<span class="' + (j === idx ? 'cur' : '') + '">' + esc(t.l.endsWith('...') && (items.length === 0) ? t.l : (t.l.endsWith('...') ? '' : t.l)) + figSan(t.s) + '</span>');
+    }
+    return items.length ? '<div class="movestrip">' + items.join(' ') + '</div>' : '';
+  }
+  function renderVars(vars, path) {
+    let h = '';
+    (vars || []).forEach((v, vi) => {
+      const p = path.concat(vi);
+      h += '<div class="var" data-var="' + p.join('.') + '">▶ ';
+      if (v.pre) h += richText(v.pre) + ' ';
+      v.moves.forEach((m, mi) => {
+        const label = (mi === 0 || m.l.endsWith('.')) ? m.l : '';
+        h += '<span class="mv vm" data-var="' + p.join('.') + '" data-mi="' + mi + '">' + esc(label) + figSan(m.s) + '</span> ';
+        if (m.c) h += '<span>' + richText(m.c) + '</span> ';
+        if (m.v && m.v.length) h += renderVars(m.v, p.concat('m' + mi));
+      });
+      h += '</div>';
+    });
+    return h;
+  }
+  function findVar(pathStr) {
+    const s = L.steps[idx]; let list = s.v, v = null;
+    for (const part of pathStr.split('.')) {
+      if (part.startsWith('m')) { list = v.moves[+part.slice(1)].v; continue; }
+      v = list[+part];
+    }
+    return v;
+  }
+  function render() {
+    const s = L.steps[idx];
+    quizState = null; varState = null;
+    if (autoplay) { clearTimeout(autoplay); autoplay = null; }
+    const blk = blockOf(s);
+    const sp = $('#sp');
+    let h = '';
+    if (blk && blk.title) h += '<div class="blocktitle">' + esc(blk.title) + '</div>';
+    board.interactive = false;
+    if (s.k === 'text') {
+      board.set(s.f || ChessCore.START, s.lm || null, stepFlip(s));
+      h += paragraphs(s.t);
+    } else if (s.k === 'move') {
+      board.set(s.f, s.u, stepFlip(s));
+      h += '<div class="mvhead"><span class="mv">' + esc(s.l) + figSan(s.s) + '</span></div>' + paragraphs(s.t);
+    } else if (s.k === 'quiz') {
+      const prevLast = previousLast();
+      board.set(s.b, prevLast, stepFlip(s));
+      board.interactive = true;
+      const side = s.b.split(' ')[1] === 'w' ? 'הלבן' : 'השחור';
+      quizState = { tries: 0, solved: Store.data.quiz[L.id + ':' + idx] === 1 };
+      h += '<div class="quizask">❓ מצא את המהלך של ' + side + ' (' + esc(s.l) + ')</div><div class="muted">בצע את המהלך על הלוח.</div><div id="qfb"></div>' +
+        '<div class="varbar"><button class="btn sec small" id="qhint">רמז</button><button class="btn sec small" id="qshow">הראה לי</button></div>';
+    } else if (s.k === 'practice') {
+      board.set(s.f, previousLast(), stepFlip(s) || s.sd === 'b');
+      const goalTxt = { mate: 'לתת מט', promote: 'להכתיר רגלי (ולשמור על המלכה)', win: 'לנצח – מט או הכתרת רגלי', draw: 'להשיג תיקו' }[s.g] || '';
+      h += '<div class="quizask">🎯 תרגול מול המחשב</div>' + paragraphs(s.t) + '<p>המטרה: <b>' + esc(goalTxt) + '</b>. אתה משחק ב' + (s.sd === 'w' ? 'לבן' : 'שחור') + '.</p>' +
+        '<div class="varbar"><button class="btn" id="dopr">התחל תרגול</button></div>' + (Store.data.quiz[L.id + ':' + idx] === 1 ? '<div class="feedback ok">✓ כבר הצלחת בתרגול הזה</div>' : '');
+    }
+    if (s.v && s.v.length && s.k !== 'quiz') h += renderVars(s.v, []) + '<div id="varbar" class="varbar hidden"><button class="btn sec small" id="vprev">→</button><button class="btn sec small" id="vnext">←</button><button class="btn sec small" id="vclose">✕ חזרה</button></div>';
+    h += moveStrip(s);
+    sp.innerHTML = h;
+    $('#prev').disabled = idx === 0;
+    $('#next').textContent = idx === L.steps.length - 1 ? 'סיום ✓' : 'הבא ←';
+    $('#sc').textContent = 'שלב ' + (idx + 1) + ' מתוך ' + L.steps.length;
+    $('#ff').classList.toggle('hidden', !(s.k === 'move' || (s.k === 'text' && L.steps[idx + 1] && L.steps[idx + 1].k === 'move')));
+    if (s.k === 'quiz') {
+      $('#qhint').onclick = () => { board.clearMarks(); board.mark(s.u.slice(0, 2), 'hint'); };
+      $('#qshow').onclick = () => reveal(false);
+      if (quizState.solved) $('#qfb').innerHTML = '<div class="feedback ok">✓ פתרת את זה בעבר. אפשר לנסות שוב או ללחוץ "הבא".</div>';
+    }
+    if (s.k === 'practice') $('#dopr').onclick = () => go('practice', { fen: s.f, goal: s.g, side: s.sd, back: { id: L.id, step: idx }, key: L.id + ':' + idx });
+    sp.querySelectorAll('.var').forEach((d) => d.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const vm = e.target.closest('.vm');
+      const path = (vm || d).dataset.var;
+      openVar(path, vm ? +vm.dataset.mi : -1);
+    }));
+    Store.data.pos[L.id] = idx; Store.save();
+  }
+  function previousLast() {
+    for (let j = idx - 1; j >= 0; j--) { const t = L.steps[j]; if (t.bk !== L.steps[idx].bk) break; if (t.u) return t.u; if (t.lm) return t.lm; }
+    return null;
+  }
+  function openVar(path, mi) {
+    const v = findVar(path);
+    if (!v) return;
+    varState = { v, path, i: mi };
+    $('#varbar').classList.remove('hidden');
+    showVar();
+  }
+  function showVar() {
+    const { v, i, path } = varState;
+    if (i < 0) board.set(v.start, null, board.flip); else board.set(v.moves[i].f, v.moves[i].u, board.flip);
+    $('#sp').querySelectorAll('.var').forEach((d) => d.classList.toggle('active', d.dataset.var === path));
+    $('#sp').querySelectorAll('.vm').forEach((d) => d.classList.toggle('cur', d.dataset.var === path && +d.dataset.mi === i));
+    $('#vprev').onclick = () => { if (varState.i >= 0) { varState.i--; showVar(); } };
+    $('#vnext').onclick = () => { if (varState.i < v.moves.length - 1) { varState.i++; showVar(); } };
+    $('#vclose').onclick = () => render();
+  }
+  function onUserMove(u) {
+    const s = L.steps[idx];
+    if (s.k !== 'quiz' || !quizState) return;
+    const want = s.u;
+    if (u === want || (want.length === 5 && u === want) || (u.length === 5 && u.slice(0, 4) === want && !want[4])) {
+      Store.data.quiz[L.id + ':' + idx] = 1; Store.save();
+      reveal(true);
+    } else {
+      quizState.tries++;
+      const g = new Game(s.b); const r = g.move(u);
+      board.set(g.fen(), u, board.flip); board.interactive = false;
+      $('#qfb').innerHTML = '<div class="feedback no">✗ ' + (r ? figSan(r.san) + ' – ' : '') + 'לא המהלך שבספר. נסה שוב' + (quizState.tries >= 2 ? ', או לחץ "הראה לי".' : '.') + '</div>';
+      setTimeout(() => { if (L.steps[idx] === s && quizState) { board.set(s.b, previousLast(), board.flip); board.interactive = true; } }, 900);
+    }
+  }
+  function reveal(ok) {
+    const s = L.steps[idx];
+    board.interactive = false;
+    board.set(s.f, s.u, board.flip);
+    quizState = null;
+    let h = '';
+    const blk = blockOf(s);
+    if (blk && blk.title) h += '<div class="blocktitle">' + esc(blk.title) + '</div>';
+    h += (ok ? '<div class="feedback ok">✓ נכון! ' : '<div class="feedback no">המהלך הוא ') + '<span class="mv">' + esc(s.l) + figSan(s.s) + '</span></div>' + paragraphs(s.t);
+    if (s.v && s.v.length) h += renderVars(s.v, []) + '<div id="varbar" class="varbar hidden"><button class="btn sec small" id="vprev">→</button><button class="btn sec small" id="vnext">←</button><button class="btn sec small" id="vclose">✕ חזרה</button></div>';
+    h += moveStrip(s);
+    $('#sp').innerHTML = h;
+    $('#sp').querySelectorAll('.var').forEach((d) => d.addEventListener('click', (e) => {
+      e.stopPropagation(); const vm = e.target.closest('.vm'); openVar((vm || d).dataset.var, vm ? +vm.dataset.mi : -1);
+    }));
+  }
+  function next() {
+    if (idx < L.steps.length - 1) { idx++; render(); return; }
+    Store.data.done[L.id] = true; Store.data.pos[L.id] = 0; Store.save();
+    const ni = lessonIndex(L.id) + 1;
+    const nl = LESSONS[ni];
+    const ov = document.createElement('div'); ov.className = 'overlay';
+    ov.innerHTML = '<div class="sheet"><h2>🎉 סיימת את השיעור!</h2><p>' + esc(L.title) + '</p><div class="nav">' + (nl ? '<button class="btn" id="nl">לשיעור הבא: ' + esc(nl.title) + '</button>' : '') + '<button class="btn sec" id="ll">לרשימת השיעורים</button></div></div>';
+    document.body.appendChild(ov);
+    if (nl) $('#nl', ov).onclick = () => { ov.remove(); go('lesson', { id: nl.id, step: 0 }); };
+    $('#ll', ov).onclick = () => { ov.remove(); go('lessons'); };
+    ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+  }
+  function prev() { if (idx > 0) { idx--; render(); } }
+  function fastForward() {
+    const step = () => {
+      if (idx >= L.steps.length - 1) return;
+      const n = L.steps[idx + 1];
+      if (n.k !== 'move' || n.bk !== L.steps[idx].bk) { next(); return; }
+      idx++; render();
+      if (!n.t && !(n.v && n.v.length)) autoplay = setTimeout(step, 700);
+    };
+    step();
+  }
+  render();
+}
+
+/* ---------- Play vs computer & practice ---------- */
+function GameSession(opts) {
+  // opts: {start, moves, color, level, mode:'play'|'practice', goal}
+  this.start = opts.start || ChessCore.START;
+  this.g = new Game(this.start);
+  this.moves = [];
+  for (const m of opts.moves || []) { if (this.g.move(m)) this.moves.push(m); }
+  this.color = opts.color; this.level = opts.level; this.mode = opts.mode; this.goal = opts.goal;
+  this.over = !!opts.over; this.thinking = false; this.view = null; this.token = 0;
+}
+GameSession.prototype.fenAt = function (k) { const g = new Game(this.start); for (let i = 0; i < k; i++) g.move(this.moves[i]); return g; };
+
+function playScreenHTML(title, goalHTML) {
+  return header(title, true) + (goalHTML || '') + '<div class="status" id="st"></div><div id="bd"></div>' +
+    '<div class="controls"><button class="btn sec" id="undo">↶ בטל</button><button class="btn sec" id="hint">💡 רמז</button><button class="btn sec" id="flip">⇅ הפוך</button><button class="btn" id="newg">חדש</button></div>' +
+    '<div class="movelist" id="ml"></div><div id="extra"></div>';
+}
+function wireSession(S, hooks) {
+  const board = new Board($('#bd'), { onMove: (u) => userMove(u), side: () => S.color });
+  board.flip = S.color === 'b';
+  function lastUci() { return S.moves.length ? S.moves[S.moves.length - 1] : null; }
+  function refresh() {
+    board.set(S.g.fen(), lastUci(), board.flip);
+    board.interactive = !S.over && !S.thinking && S.g.turn === S.color && S.view === null;
+    // move list
+    const g = new Game(S.start); let h = '';
+    S.moves.forEach((u, i) => {
+      const mv = g.move(u);
+      if (g.turn === 'b' || i === 0) h += '<span class="n">' + (g.turn === 'b' ? g.full + '.' : (g.full - 1) + '...') + '</span>';
+      const q = S.quality && S.quality[i] ? ' q' + S.quality[i] : '';
+      h += '<span class="m' + q + (i === S.moves.length - 1 ? ' cur' : '') + '">' + figSan(mv.san) + '</span> ';
+    });
+    $('#ml').innerHTML = h || '<span class="muted">עדיין אין מהלכים</span>';
+    $('#ml').scrollTop = 1e6;
+    hooks.status && hooks.status(board);
+  }
+  async function userMove(u) {
+    if (S.over || S.thinking || S.g.turn !== S.color) return;
+    const r = S.g.move(u);
+    if (!r) return;
+    S.moves.push(r.uci);
+    hooks.saved && hooks.saved();
+    refresh();
+    if (await hooks.after(r, 'user')) return;
+    engineTurn();
+  }
+  async function engineTurn() {
+    if (S.over || S.g.turn === S.color) return;
+    S.thinking = true; refresh();
+    const token = ++S.token;
+    let u;
+    try { u = S.mode === 'practice' ? (await Engine.search(S.g.fen(), { skill: 20, movetime: 700 })).best : await engineMove(S.g.fen(), S.level); }
+    catch (e) { S.thinking = false; refresh(); toast('המנוע לא נטען. נסה לרענן את הדף.'); return; }
+    if (token !== S.token) return;
+    S.thinking = false;
+    if (!u) { refresh(); return; }
+    const r = S.g.move(u);
+    if (r) S.moves.push(r.uci);
+    hooks.saved && hooks.saved();
+    refresh();
+    await hooks.after(r, 'engine');
+  }
+  $('#flip').onclick = () => { board.flip = !board.flip; refresh(); };
+  $('#undo').onclick = () => {
+    if (S.thinking) { S.token++; Engine.stop(); S.thinking = false; }
+    if (S.over && hooks.reopen) hooks.reopen();
+    // undo back to user's turn
+    let n = 0;
+    while (S.moves.length && (n === 0 || S.g.turn !== S.color)) { S.g.undo(); S.moves.pop(); n++; if (S.g.turn === S.color) break; }
+    S.over = false; S.quality = null;
+    hooks.saved && hooks.saved(); refresh();
+    if (S.g.turn !== S.color) engineTurn();
+  };
+  $('#hint').onclick = async () => {
+    if (S.over || S.g.turn !== S.color || S.thinking) return;
+    $('#hint').disabled = true;
+    try {
+      const r = await Engine.search(S.g.fen(), { skill: 20, movetime: 900 });
+      if (r.best) { board.clearMarks(); board.marks[sqIndex(r.best.slice(0, 2))] = 'hint'; board.marks[sqIndex(r.best.slice(2, 4))] = 'hint'; board.render(); }
+    } catch (e) { toast('המנוע לא נטען.'); }
+    $('#hint').disabled = false;
+  };
+  return { board, refresh, engineTurn };
+}
+
+const REASONS = { mate: 'מט', stalemate: 'פט', material: 'לא נשאר מספיק חומר למט', fifty: 'חוק 50 המהלכים', repetition: 'חזרה משולשת על עמדה' };
+
+function showPlay() {
+  const saved = Store.data.game;
+  if (!saved) { newGameDialog(true); return; }
+  const S = new GameSession({ start: saved.start, moves: saved.moves, color: saved.color, level: saved.level, mode: 'play', over: saved.over });
+  const L = LEVELS[S.level - 1];
+  App.el.innerHTML = playScreenHTML('משחק – רמה ' + S.level + ': ' + L.name);
+  bindBack(() => go('home'));
+  const save = () => { Store.data.game = { start: S.start, moves: S.moves.slice(), level: S.level, color: S.color, over: S.over }; Store.save(); };
+  const W = wireSession(S, {
+    saved: save,
+    status: () => {
+      let t;
+      const st = S.g.status();
+      if (st) t = st.reason === 'mate' ? ((st.result === '1-0') === (S.color === 'w') ? '🎉 ניצחת! מט.' : 'הפסדת – מט.') : 'תיקו – ' + REASONS[st.reason] + '.';
+      else if (S.over) t = 'נכנעת.';
+      else if (S.thinking) t = 'המחשב חושב…';
+      else t = S.g.turn === S.color ? 'תורך' + (S.g.inCheck() ? ' – שח!' : '') : 'תור המחשב';
+      $('#st').textContent = t;
+    },
+    reopen: () => {},
+    after: async () => {
+      const st = S.g.status();
+      if (st && !S.over) {
+        S.over = true; save();
+        const won = st.reason === 'mate' && ((st.result === '1-0') === (S.color === 'w'));
+        Store.data.stats.games++;
+        if (st.result === '1/2-1/2') Store.data.stats.draws++; else if (won) Store.data.stats.wins++; else Store.data.stats.losses++;
+        Store.save();
+        W.refresh();
+        endOptions();
+        return true;
+      }
+      return false;
+    },
+  });
+  $('#newg').onclick = () => newGameDialog(false);
+  function endOptions() {
+    $('#extra').innerHTML = '<div class="card"><h2>המשחק נגמר</h2><p class="muted">רוצה לראות איפה טעית ומה היה עדיף? המחשב יבדוק כל אחד מהמהלכים שלך.</p><div class="nav"><button class="btn" id="anal">🔍 ניתוח המשחק</button><button class="btn sec" id="again">משחק חדש</button></div><div id="anres"></div></div>';
+    $('#again').onclick = () => newGameDialog(false);
+    $('#anal').onclick = () => analyze(S, W);
+  }
+  if (S.over || S.g.status()) { S.over = true; endOptions(); }
+  else {
+    $('#extra').innerHTML = '<div class="varbar"><button class="btn sec small" id="resign">🏳 כניעה</button><button class="btn sec small" id="anal2">🔍 ניתוח עד כאן</button></div>';
+    $('#resign').onclick = () => {
+      if (!confirm('להיכנע במשחק הזה?')) return;
+      S.over = true; Store.data.stats.games++; Store.data.stats.losses++; save(); W.refresh(); endOptions();
+    };
+    $('#anal2').onclick = () => analyze(S, W);
+  }
+  W.refresh();
+  App.cleanup = () => { S.token++; };
+  if (!S.over && S.g.turn !== S.color) W.engineTurn();
+}
+
+function newGameDialog(fromHome) {
+  const ov = document.createElement('div'); ov.className = 'overlay';
+  let level = Store.data.settings.level, color = Store.data.settings.color;
+  ov.innerHTML = '<div class="sheet"><h2>משחק חדש</h2><div class="muted">צבע</div><div class="opts" id="colors">' +
+    [['w', '♔ לבן'], ['b', '♚ שחור'], ['r', '🎲 אקראי']].map(([c, t]) => '<button data-c="' + c + '">' + t + '</button>').join('') +
+    '</div><div class="muted">רמת המחשב</div><div class="levels" id="lvls">' + LEVELS.map((l) => '<button class="btn sec small" data-l="' + l.n + '">' + l.n + '</button>').join('') +
+    '</div><p id="lvname" class="muted"></p><div class="nav"><button class="btn" id="start">התחל</button><button class="btn sec" id="cancel">ביטול</button></div></div>';
+  document.body.appendChild(ov);
+  const upd = () => {
+    ov.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('on', b.dataset.c === color));
+    ov.querySelectorAll('[data-l]').forEach((b) => { b.classList.toggle('sec', +b.dataset.l !== level); });
+    $('#lvname', ov).textContent = 'רמה ' + level + ': ' + LEVELS[level - 1].name + (level <= 3 ? ' – מתאים לתחילת הדרך' : level >= 8 ? ' – קשה מאוד' : '');
+  };
+  ov.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { color = b.dataset.c; upd(); });
+  ov.querySelectorAll('[data-l]').forEach((b) => b.onclick = () => { level = +b.dataset.l; upd(); });
+  $('#cancel', ov).onclick = () => { ov.remove(); if (fromHome) go('home'); };
+  $('#start', ov).onclick = () => {
+    Store.data.settings.level = level; Store.data.settings.color = color;
+    const c = color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : color;
+    Store.data.game = { start: ChessCore.START, moves: [], level, color: c, over: false };
+    Store.save(); ov.remove(); go('play');
+  };
+  upd();
+}
+
+async function analyze(S, W) {
+  const box = $('#anres') || $('#extra');
+  box.innerHTML = '<p class="muted" id="anp">מנתח… 0%</p>';
+  const g = new Game(S.start);
+  const fens = [g.fen()];
+  const sans = [];
+  for (const u of S.moves) { const r = g.move(u); sans.push(r.san); fens.push(g.fen()); }
+  const evals = [];
+  const score = (r) => r.mate !== null && r.mate !== undefined ? (r.mate > 0 ? 10000 - r.mate : -10000 - r.mate) : r.cp;
+  try {
+    for (let i = 0; i < fens.length; i++) {
+      if (App.screen !== 'play') return;
+      const gg = new Game(fens[i]);
+      const st = gg.status();
+      if (st) { evals.push({ s: st.reason === 'mate' ? -10000 : 0, best: null }); continue; }
+      const r = await Engine.search(fens[i], { skill: 20, depth: 11 });
+      evals.push({ s: score(r) || 0, best: r.best });
+      const p = $('#anp'); if (p) p.textContent = 'מנתח… ' + Math.round((i + 1) / fens.length * 100) + '%';
+    }
+  } catch (e) { box.innerHTML = '<p class="muted">המנוע לא נטען.</p>'; return; }
+  // eval from side-to-move perspective; loss for mover i = evals[i].s - (-evals[i+1].s)
+  S.quality = [];
+  const list = [];
+  for (let i = 0; i < S.moves.length; i++) {
+    const mover = fens[i].split(' ')[1];
+    if (mover !== S.color) continue;
+    const before = Math.max(-1500, Math.min(1500, evals[i].s));
+    const after = Math.max(-1500, Math.min(1500, -evals[i + 1].s));
+    const loss = before - after;
+    let q = 0;
+    if (loss >= 300) q = 3; else if (loss >= 130) q = 2; else if (loss >= 60) q = 1;
+    if (q && evals[i].best && evals[i].best !== S.moves[i]) {
+      S.quality[i] = q;
+      const gb = new Game(fens[i]); const bm = gb.move(evals[i].best);
+      list.push({ i, q, san: sans[i], best: bm ? bm.san : '', loss });
+    }
+  }
+  W.refresh();
+  const names = { 1: 'לא מדויק', 2: 'טעות', 3: 'טעות חמורה' };
+  if (!list.length) { box.innerHTML = '<p class="feedback ok">לא נמצאו טעויות משמעותיות. כל הכבוד!</p>'; return; }
+  box.innerHTML = '<p class="muted">נמצאו ' + list.length + ' מהלכים שכדאי ללמוד מהם. לחץ על "הצג" כדי לראות את העמדה.</p>' + list.map((x) => {
+    const n = Math.floor(x.i / 2);
+    const g0 = new Game(fens[x.i]);
+    const label = g0.full + (g0.turn === 'w' ? '.' : '...');
+    return '<div class="mistake"><span class="tag q' + x.q + '">' + names[x.q] + '</span><span class="what"><span class="mv">' + esc(label) + figSan(x.san) + '</span> · עדיף היה <span class="mv">' + figSan(x.best) + '</span></span><button class="btn sec small" data-i="' + x.i + '">הצג</button></div>';
+  }).join('') + '<div class="varbar"><button class="btn sec small hidden" id="backcur">חזרה לעמדה הנוכחית</button></div>';
+  box.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => {
+    const i = +b.dataset.i; const x = list.find((y) => y.i === i);
+    S.view = i; W.board.set(fens[i], i > 0 ? S.moves[i - 1] : null, W.board.flip);
+    const gb = new Game(fens[i]); const bm = gb.moves().find((m) => gb.san(m) === x.best);
+    if (bm) { W.board.marks[bm.from] = 'hint'; W.board.marks[bm.to] = 'hint'; }
+    const wm = gb.moves().find((m) => sqName(m.from) + sqName(m.to) + (m.promotion || '') === S.moves[i]);
+    if (wm) { W.board.marks[wm.from] = 'bad'; W.board.marks[wm.to] = 'bad'; }
+    W.board.render(); W.board.interactive = false;
+    $('#st').innerHTML = 'אדום: מה ששיחקת · ירוק: המהלך הטוב יותר';
+    $('#backcur').classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  $('#backcur').onclick = () => { S.view = null; W.refresh(); $('#backcur').classList.add('hidden'); };
+}
+
+function showPractice(arg) {
+  const S = new GameSession({ start: arg.fen, moves: [], color: arg.side, level: 10, mode: 'practice', goal: arg.goal });
+  const goalTxt = { mate: 'תן מט', promote: 'הכתר רגלי ושמור על המלכה', win: 'נצח: מט או הכתרת רגלי', draw: 'השג תיקו' }[arg.goal];
+  App.el.innerHTML = playScreenHTML('תרגול', '<div class="goal">🎯 ' + esc(goalTxt) + ' · אתה ב' + (arg.side === 'w' ? 'לבן' : 'שחור') + ' · המחשב משחק במלוא הכוח</div>');
+  const back = () => go('lesson', arg.back);
+  bindBack(back);
+  let result = null;
+  const myMoves = () => S.moves.filter((u, i) => S.fenAt(i).turn === S.color).length;
+  const hasQueenPromo = (c) => {
+    const g = new Game(S.start);
+    let promoted = false;
+    for (const u of S.moves) { const r = g.move(u); if (r && r.promotion && ChessCore.colorOf(r.piece) === c) promoted = true; }
+    const q = c === 'w' ? 'Q' : 'q';
+    return promoted && S.g.board.includes(q);
+  };
+  const W = wireSession(S, {
+    status: () => {
+      let t = result ? result.msg : S.thinking ? 'המחשב חושב…' : (S.g.turn === S.color ? 'תורך' : 'תור המחשב') + (S.g.inCheck() ? ' – שח!' : '');
+      $('#st').textContent = t;
+    },
+    reopen: () => { result = null; $('#extra').innerHTML = ''; },
+    after: async (r, who) => {
+      const st = S.g.status();
+      const me = S.color, opp = me === 'w' ? 'b' : 'w';
+      let res = null;
+      if (arg.goal === 'draw') {
+        if (st && st.reason === 'mate') res = { ok: false, msg: 'קיבלת מט. נסה שוב!' };
+        else if (st) res = { ok: true, msg: 'תיקו – ' + REASONS[st.reason] + '. הצלחת!' };
+        else if (who === 'engine' && hasQueenPromo(opp)) res = { ok: false, msg: 'היריב הכתיר רגלי. נסה שוב!' };
+        else if (myMoves() >= 25) res = { ok: true, msg: 'החזקת מעמד 25 מהלכים – זה תיקו. הצלחת!' };
+      } else {
+        if (st && st.reason === 'mate') res = (st.result === '1-0') === (me === 'w') ? { ok: true, msg: 'מט! הצלחת.' } : { ok: false, msg: 'קיבלת מט. נסה שוב!' };
+        else if (st) res = { ok: false, msg: 'תיקו (' + REASONS[st.reason] + '). נסה שוב!' };
+        else if ((arg.goal === 'promote' || arg.goal === 'win') && who === 'engine' && hasQueenPromo(me)) res = { ok: true, msg: 'הכתרת רגלי ושמרת על המלכה. הצלחת!' };
+        else if (arg.goal !== 'mate' && who === 'engine' && !S.g.board.some((p) => p && ChessCore.colorOf(p) === me && p.toLowerCase() !== 'k')) res = { ok: false, msg: 'לא נשארו לך כלים לנצח איתם. נסה שוב!' };
+        else if (arg.goal === 'mate' && myMoves() >= 50) res = { ok: false, msg: 'עברו 50 מהלכים בלי מט. נסה שוב!' };
+      }
+      if (res) {
+        result = res; S.over = true;
+        if (res.ok) { Store.data.quiz[arg.key] = 1; Store.save(); }
+        W.refresh();
+        $('#extra').innerHTML = '<div class="card"><div class="feedback ' + (res.ok ? 'ok' : 'no') + '">' + esc(res.msg) + '</div><div class="nav"><button class="btn" id="retry">נסה שוב</button><button class="btn sec" id="toles">חזרה לשיעור</button></div></div>';
+        $('#retry').onclick = () => go('practice', arg);
+        $('#toles').onclick = back;
+        return true;
+      }
+      return false;
+    },
+  });
+  $('#newg').textContent = 'מההתחלה';
+  $('#newg').onclick = () => go('practice', arg);
+  W.refresh();
+  App.cleanup = () => { S.token++; };
+  Engine.init().catch(() => toast('המנוע לא נטען.'));
+  if (S.g.turn !== S.color) W.engineTurn();
+}
+
+function showSettings() {
+  const s = Store.data.settings;
+  App.el.innerHTML = header('הגדרות וגיבוי', true) +
+    '<div class="card"><h2>תצוגה</h2><div class="muted">ערכת צבעים</div><div class="opts" id="th">' +
+    [['auto', 'אוטומטי'], ['light', 'בהיר'], ['dark', 'כהה']].map(([k, t]) => '<button data-t="' + k + '" class="' + (s.theme === k ? 'on' : '') + '">' + t + '</button>').join('') +
+    '</div><div class="opts"><button id="coords" class="' + (s.coords ? 'on' : '') + '">קואורדינטות על הלוח</button></div></div>' +
+    '<div class="card"><h2>גיבוי ושחזור</h2><p class="muted">ההתקדמות נשמרת רק בדפדפן במכשיר הזה. אם מנקים את נתוני האתר בדפדפן, היא נמחקת. כדאי לשמור מדי פעם קובץ גיבוי. בעזרתו אפשר גם להעביר את ההתקדמות למכשיר אחר.</p>' +
+    '<div class="nav"><button class="btn" id="exp">שמירת גיבוי</button><button class="btn sec" id="imp">טעינת גיבוי</button></div><input type="file" id="file" accept="application/json,.json" class="hidden"></div>' +
+    '<div class="card"><h2>איפוס</h2><div class="nav"><button class="btn sec" id="reset">מחיקת כל ההתקדמות</button></div></div>' +
+    '<div class="card small"><h2>על האפליקציה</h2><p>התוכן מבוסס על "Chess Fundamentals" של ח. ר. קפבלנקה (1921). הספר נמצא בנחלת הכלל, והטקסט כאן הוא תרגום ועיבוד לעברית. מהלכי הספר הומרו מהכתיב התיאורי לכתיב האלגברי ונבדקו אוטומטית.</p><p>מנוע המשחק: Stockfish (רישיון GPL-3). כל החישובים נעשים במכשיר עצמו. האפליקציה לא שולחת שום מידע לשום מקום.</p></div>';
+  bindBack(() => go('home'));
+  App.el.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { s.theme = b.dataset.t; Store.save(); applyTheme(); showSettings(); });
+  $('#coords').onclick = () => { s.coords = !s.coords; Store.save(); showSettings(); };
+  $('#exp').onclick = () => {
+    const blob = new Blob([JSON.stringify({ app: 'capablanca-chess', v: 1, data: Store.data }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'chess-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  };
+  $('#imp').onclick = () => $('#file').click();
+  $('#file').onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 1e6) { toast('הקובץ גדול מדי'); return; }
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const j = JSON.parse(rd.result);
+        if (!j || j.app !== 'capablanca-chess' || !j.data) throw new Error('x');
+        Store.data = sanitize(j.data, Store.data); Store.save(); toast('הגיבוי נטען ✓'); go('home');
+      } catch (err) { toast('הקובץ לא תקין'); }
+    };
+    rd.readAsText(f);
+  };
+  $('#reset').onclick = () => {
+    if (!confirm('למחוק את כל ההתקדמות? אי אפשר לבטל את הפעולה.')) return;
+    Store.data.done = {}; Store.data.pos = {}; Store.data.quiz = {}; Store.data.last = null; Store.data.game = null; Store.data.stats = { games: 0, wins: 0, draws: 0, losses: 0 };
+    Store.save(); toast('ההתקדמות נמחקה'); go('home');
+  };
+}
+
+/* ================= Boot ================= */
+go('home');
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
