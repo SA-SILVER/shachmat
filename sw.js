@@ -1,6 +1,6 @@
 // Offline support: network first (short timeout), cached copy as fallback.
 // Only same-origin requests are handled; nothing is ever sent elsewhere.
-const CACHE = 'capablanca-chess-v3';
+const CACHE = 'capablanca-chess-1.3';
 const FILES = ['./', './index.html', './book.js', './stockfish.js', './stockfish.wasm', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -11,14 +11,19 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  // the update check must always ask the server, never a stored copy
+  if (url.pathname.endsWith('/version.json')) { e.respondWith(fetch(e.request.url, { cache: 'no-store' })); return; }
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
       const net = await Promise.race([
-        fetch(e.request),
+        // 'no-cache' = always ask the server whether the file changed (no stale copies)
+        fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }),
         new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3500)),
       ]);
       if (net && net.ok) cache.put(e.request, net.clone());
+      // a navigation must not be answered with a redirected response
+      if (net.redirected && e.request.mode === 'navigate') return new Response(await net.blob(), { status: net.status, headers: net.headers });
       return net;
     } catch (err) {
       const hit = await cache.match(e.request, { ignoreSearch: true });

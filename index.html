@@ -118,6 +118,7 @@ header.top h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;
 .mistake .what{flex:1}
 .tag{font-size:12px;border-radius:6px;padding:1px 6px;color:#fff}
 .tag.q1{background:var(--warn)}.tag.q2{background:var(--bad)}.tag.q3{background:#7a1f16}
+#ver .verline{font-weight:700}#ver .nav{margin-top:8px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;z-index:200;font-size:15px}
 .hidden{display:none!important}
 .small{font-size:14px}
@@ -634,11 +635,13 @@ function showHome() {
     '<button data-go="lessons"><span class="ic">📚</span><span><b>כל השיעורים</b><span class="muted">פרקי הספר, ו־14 משחקים עם ההסברים של קפבלנקה</span></span></button>' +
     '<button data-go="play"><span class="ic">♟</span><span><b>משחק נגד המחשב</b><span class="muted">' + (Store.data.game && !Store.data.game.over ? 'יש משחק פתוח – המשך' : '10 רמות, עם רמזים וניתוח אחרי המשחק') + (st.games ? ' · ' + st.wins + ' ניצחונות, ' + st.draws + ' תיקו, ' + st.losses + ' הפסדים' : '') + '</span></span></button>' +
     '<button data-go="settings"><span class="ic">⚙️</span><span><b>הגדרות וגיבוי</b><span class="muted">תצוגה, שמירת גיבוי ושחזור</span></span></button>' +
-    '</div>';
+    '</div>' +
+    '<div class="card small" id="ver"></div>';
   App.el.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => {
     const t = b.dataset.go;
     if (t === 'continue') go('lesson', { id: nextL.id }); else go(t);
   });
+  Updater.render();
 }
 
 function showLessons() {
@@ -1137,7 +1140,7 @@ function showSettings() {
     '<div class="card"><h2>גיבוי ושחזור</h2><p class="muted">ההתקדמות נשמרת רק בדפדפן במכשיר הזה. אם מנקים את נתוני האתר בדפדפן, היא נמחקת. כדאי לשמור מדי פעם קובץ גיבוי. בעזרתו אפשר גם להעביר את ההתקדמות למכשיר אחר.</p>' +
     '<div class="nav"><button class="btn" id="exp">שמירת גיבוי</button><button class="btn sec" id="imp">טעינת גיבוי</button></div><input type="file" id="file" accept="application/json,.json" class="hidden"></div>' +
     '<div class="card"><h2>איפוס</h2><div class="nav"><button class="btn sec" id="reset">מחיקת כל ההתקדמות</button></div></div>' +
-    '<div class="card small"><h2>על האפליקציה</h2><p>התוכן מבוסס על "Chess Fundamentals" של ח. ר. קפבלנקה (1921). הספר נמצא בנחלת הכלל, והטקסט כאן הוא תרגום ועיבוד לעברית. מהלכי הספר הומרו מהכתיב התיאורי לכתיב האלגברי ונבדקו אוטומטית.</p><p>מנוע המשחק: Stockfish (רישיון GPL-3). כל החישובים נעשים במכשיר עצמו. האפליקציה לא שולחת שום מידע לשום מקום.</p></div>';
+    '<div class="card small"><h2>על האפליקציה</h2><p>גרסה ' + esc(APP_VERSION) + '</p><p>התוכן מבוסס על "Chess Fundamentals" של ח. ר. קפבלנקה (1921). הספר נמצא בנחלת הכלל, והטקסט כאן הוא תרגום ועיבוד לעברית. מהלכי הספר הומרו מהכתיב התיאורי לכתיב האלגברי ונבדקו אוטומטית.</p><p>מנוע המשחק: Stockfish (רישיון GPL-3). כל החישובים נעשים במכשיר עצמו. האפליקציה לא שולחת שום מידע לשום מקום.</p></div>';
   bindBack(() => go('home'));
   App.el.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { s.theme = b.dataset.t; Store.save(); applyTheme(); showSettings(); });
   $('#coords').onclick = () => { s.coords = !s.coords; Store.save(); showSettings(); };
@@ -1168,9 +1171,58 @@ function showSettings() {
   };
 }
 
+/* ================= Version & updates ================= */
+const APP_VERSION = '1.3';
+const Updater = {
+  state: 'checking', remote: null,
+  newer(a, b) { // is version a newer than b?
+    const x = a.split('.').map(Number), y = b.split('.').map(Number);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
+    return false;
+  },
+  async check() {
+    this.state = 'checking'; this.render();
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) throw new Error('http');
+      const j = await r.json();
+      // validate every field before use
+      if (!j || typeof j.version !== 'string' || !/^\d{1,3}(\.\d{1,3}){0,3}$/.test(j.version)) throw new Error('bad');
+      this.remote = { version: j.version, date: typeof j.date === 'string' ? j.date.slice(0, 20) : '', notes: typeof j.notes === 'string' ? j.notes.slice(0, 300) : '' };
+      this.state = this.newer(j.version, APP_VERSION) ? 'new' : 'latest';
+    } catch (e) { this.state = 'offline'; }
+    this.render();
+  },
+  async apply() {
+    this.state = 'updating'; this.render();
+    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) { /* ignore */ }
+    try { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } catch (e) { /* ignore */ }
+    location.reload();
+  },
+  html() {
+    const now = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+    let st;
+    if (this.state === 'checking') st = '<span class="muted">בודק אם יש עדכון…</span>';
+    else if (this.state === 'updating') st = '<span class="muted">מעדכן…</span>';
+    else if (this.state === 'latest') st = '✓ זו הגרסה האחרונה <span class="muted">(נבדק ב־' + esc(now) + ')</span>';
+    else if (this.state === 'new') st = '<b>יש גרסה חדשה: ' + esc(this.remote.version) + '</b>' + (this.remote.notes ? '<div class="muted">' + esc(this.remote.notes) + '</div>' : '');
+    else st = '<span class="muted">אין חיבור לאינטרנט, לא נבדק אם יש עדכון.</span>';
+    const btn = this.state === 'new' ? '<button class="btn small" id="upd-go">עדכן עכשיו</button>'
+      : (this.state === 'checking' || this.state === 'updating') ? '' : '<button class="btn sec small" id="upd-check">בדוק שוב</button>';
+    return '<div class="verline">גרסה ' + esc(APP_VERSION) + '</div><div>' + st + '</div>' + (btn ? '<div class="nav">' + btn + '</div>' : '');
+  },
+  render() {
+    const el = document.getElementById('ver'); if (!el) return;
+    el.innerHTML = this.html();
+    const c = document.getElementById('upd-check'); if (c) c.onclick = () => this.check();
+    const g = document.getElementById('upd-go'); if (g) g.onclick = () => this.apply();
+  },
+};
+
 /* ================= Boot ================= */
 BackNav.init();
 go('home');
+Updater.check();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
