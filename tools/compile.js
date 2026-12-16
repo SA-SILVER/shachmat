@@ -7,6 +7,8 @@ const FIGS = Object.assign({}, JSON.parse(fs.readFileSync(path.join(__dirname, '
 const FIXES = fs.existsSync(path.join(__dirname, 'p1fix.json')) ? JSON.parse(fs.readFileSync(path.join(__dirname, 'p1fix.json'))) : {};
 const GAMES = JSON.parse(fs.readFileSync(path.join(__dirname, 'games.json')));
 const GAMEFIGS = JSON.parse(fs.readFileSync(path.join(__dirname, 'gamefigs.json')));
+// Quiz answers that a Stockfish check rated as good as the book move ("FEN|uci" -> [uci,...])
+const QUIZ_ALTS = fs.existsSync(path.join(__dirname, 'quiz-alts.json')) ? JSON.parse(fs.readFileSync(path.join(__dirname, 'quiz-alts.json'))) : {};
 const errors = [];
 
 function figFen(n, side) {
@@ -198,8 +200,10 @@ function compileFile(file) {
     if ((m = line.match(/^@last\s+(\S+)$/))) { if (block) block.last = m[1]; continue; }
     if ((m = line.match(/^@practice\s+(\w+)(?:\s+([wb])(?=\s|$))?(?:\s+(.*))?$/))) {
       flushMoves(); flushText();
-      if (!g) { errors.push(ctxName() + ': practice without position'); continue; }
-      L.steps.push({ k: 'practice', goal: m[1], side: m[2] || g.turn, text: (m[3] || '').trim(), fen: g.fen(), block, flip: block.flip });
+      if (!g || !block.startFen) { errors.push(ctxName() + ': practice without position'); continue; }
+      // Practice always starts from the block's diagram position, not from where the moves above ended.
+      const pf = block.startFen;
+      L.steps.push({ k: 'practice', goal: m[1], side: m[2] || pf.split(' ')[1], text: (m[3] || '').trim(), fen: pf, block, flip: block.flip });
       continue;
     }
     if (/^(\d+\.|\.\.\.|\?|\(|\{)/.test(line) && g) {
@@ -231,6 +235,7 @@ function main() {
       if (s.fen) o.f = s.fen;
       if (s.before) o.b = s.before;
       if (s.san) { o.s = s.san; o.l = s.label; o.u = s.uci; }
+      if (s.k === 'quiz' && QUIZ_ALTS[s.before + '|' + s.uci]) o.a = QUIZ_ALTS[s.before + '|' + s.uci];
       if (s.last && s.k === 'text') o.lm = s.last;
       if (s.goal) { o.g = s.goal; o.sd = s.side; }
       if (s.vars) o.v = s.vars;

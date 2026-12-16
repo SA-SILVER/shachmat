@@ -22,7 +22,7 @@
 }
 :root[data-theme="dark"]{--bg:#1d1916;--panel:#27221e;--ink:#efe6da;--muted:#a99b8c;--line:#3b342d;--accent:#d49a5c;--accent2:#e0ac72;--box:#302719;--boxline:#5c4a2c;}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Arial,"Noto Sans Hebrew",sans-serif;font-size:17px;line-height:1.55;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Calibri,Carlito,"Segoe UI",system-ui,-apple-system,Arial,"Noto Sans Hebrew",sans-serif;font-size:17px;line-height:1.55;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit}
 .app{max-width:560px;margin:0 auto;padding:0 12px calc(env(safe-area-inset-bottom) + 16px)}
 header.top{display:flex;align-items:center;gap:8px;padding:10px 0 8px;position:sticky;top:0;background:var(--bg);z-index:5}
@@ -63,7 +63,7 @@ header.top h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;
 .sq .dot{position:absolute;left:50%;top:50%;width:28%;height:28%;transform:translate(-50%,-50%);border-radius:50%;background:rgba(20,20,20,.28);pointer-events:none}
 .sq .ring{position:absolute;inset:4%;border-radius:50%;border:5px solid rgba(20,20,20,.25);pointer-events:none}
 .sq svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.sq .cf,.sq .cr{position:absolute;font-size:10px;font-weight:700;opacity:.75;pointer-events:none;font-family:Arial,sans-serif}
+.sq .cf,.sq .cr{position:absolute;font-size:10px;font-weight:700;opacity:.75;pointer-events:none;font-family:Calibri,Carlito,Arial,sans-serif}
 .sq .cf{right:3px;bottom:1px}.sq .cr{left:3px;top:1px}
 .sq.l .cf,.sq.l .cr{color:var(--dark)}.sq.d .cf,.sq.d .cr{color:var(--light)}
 .drag{position:fixed;pointer-events:none;z-index:50;transform:translate(-50%,-50%)}
@@ -580,13 +580,35 @@ async function engineMove(fen, level) {
 const App = { el: $('#app'), screen: null, cleanup: null };
 function go(name, arg) {
   if (App.cleanup) { try { App.cleanup(); } catch (e) { /* ignore */ } App.cleanup = null; }
-  App.screen = name; window.scrollTo(0, 0);
+  App.screen = name; App.backFn = null; window.scrollTo(0, 0);
   ({ home: showHome, lessons: showLessons, lesson: showLesson, play: showPlay, practice: showPractice, settings: showSettings })[name](arg);
 }
 function header(title, back) {
   return '<header class="top">' + (back ? '<button class="iconbtn" data-back aria-label="חזרה">→</button>' : '') + '<h1>' + esc(title) + '</h1></header>';
 }
-function bindBack(fn) { const b = $('[data-back]'); if (b) b.onclick = fn; }
+function bindBack(fn) { App.backFn = fn; const b = $('[data-back]'); if (b) b.onclick = fn; }
+
+/* The phone's "back" button moves inside the app. On the home screen the first press
+   only shows a note; a second press within a few seconds leaves the app. */
+const BackNav = {
+  armed: false, timer: null,
+  init() {
+    if (!window.history || !history.pushState) return;
+    history.replaceState({ capa: 'base' }, '');
+    history.pushState({ capa: 'trap' }, '');
+    window.addEventListener('popstate', () => this.onBack());
+  },
+  rearm() { history.pushState({ capa: 'trap' }, ''); },
+  onBack() {
+    const ov = document.querySelector('.overlay');
+    if (ov) { ov.remove(); this.rearm(); return; }
+    if (App.backFn) { const fn = App.backFn; this.rearm(); fn(); return; }
+    // home screen: the trap entry is gone now, so the next press leaves the app
+    toast('כדי לצאת, לחץ שוב על "הקודם"', 2500);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (history.state && history.state.capa === 'base') this.rearm(); }, 2500);
+  },
+};
 
 const LESSONS = BOOK.lessons;
 const lessonIndex = (id) => LESSONS.findIndex((l) => l.id === id);
@@ -605,7 +627,7 @@ function showHome() {
     '<div class="card"><h2>ההתקדמות שלך</h2><div class="muted">' + done + ' מתוך ' + total + ' שיעורים הושלמו</div><div class="progressbar"><div style="width:' + Math.round(done / total * 100) + '%"></div></div></div>' +
     '<div class="menu">' +
     '<button data-go="continue"><span class="ic">📖</span><span><b>' + (Store.data.last ? 'המשך ללמוד' : 'התחל ללמוד') + '</b><span class="muted">' + esc(nextL.title) + '</span></span></button>' +
-    '<button data-go="lessons"><span class="ic">📚</span><span><b>כל השיעורים</b><span class="muted">פרקי הספר והמשחקים המוערים</span></span></button>' +
+    '<button data-go="lessons"><span class="ic">📚</span><span><b>כל השיעורים</b><span class="muted">פרקי הספר, ו־14 משחקים עם ההסברים של קפבלנקה</span></span></button>' +
     '<button data-go="play"><span class="ic">♟</span><span><b>משחק נגד המחשב</b><span class="muted">' + (Store.data.game && !Store.data.game.over ? 'יש משחק פתוח – המשך' : '10 רמות, עם רמזים וניתוח אחרי המשחק') + (st.games ? ' · ' + st.wins + ' ניצחונות, ' + st.draws + ' תיקו, ' + st.losses + ' הפסדים' : '') + '</span></span></button>' +
     '<button data-go="settings"><span class="ic">⚙️</span><span><b>הגדרות וגיבוי</b><span class="muted">תצוגה, שמירת גיבוי ושחזור</span></span></button>' +
     '</div>';
@@ -761,6 +783,11 @@ function showLesson(arg) {
     if (u === want || (want.length === 5 && u === want) || (u.length === 5 && u.slice(0, 4) === want && !want[4])) {
       Store.data.quiz[L.id + ':' + idx] = 1; Store.save();
       reveal(true);
+    } else if (s.a && s.a.includes(u)) {
+      // another move that the engine rates just as good as the book move
+      Store.data.quiz[L.id + ':' + idx] = 1; Store.save();
+      const g = new Game(s.b); const r = g.move(u);
+      reveal(true, r ? r.san : u);
     } else {
       quizState.tries++;
       const g = new Game(s.b); const r = g.move(u);
@@ -769,7 +796,7 @@ function showLesson(arg) {
       setTimeout(() => { if (L.steps[idx] === s && quizState) { board.set(s.b, previousLast(), board.flip); board.interactive = true; } }, 900);
     }
   }
-  function reveal(ok) {
+  function reveal(ok, altSan) {
     const s = L.steps[idx];
     board.interactive = false;
     board.set(s.f, s.u, board.flip);
@@ -777,7 +804,8 @@ function showLesson(arg) {
     let h = '';
     const blk = blockOf(s);
     if (blk && blk.title) h += '<div class="blocktitle">' + esc(blk.title) + '</div>';
-    h += (ok ? '<div class="feedback ok">✓ נכון! ' : '<div class="feedback no">המהלך הוא ') + '<span class="mv">' + esc(s.l) + figSan(s.s) + '</span></div>' + paragraphs(s.t);
+    if (altSan) h += '<div class="feedback ok">✓ גם ' + figSan(altSan) + ' מהלך טוב באותה מידה (לפי בדיקת מחשב). בספר שיחקו <span class="mv">' + esc(s.l) + figSan(s.s) + '</span>:</div>' + paragraphs(s.t);
+    else h += (ok ? '<div class="feedback ok">✓ נכון! ' : '<div class="feedback no">המהלך הוא ') + '<span class="mv">' + esc(s.l) + figSan(s.s) + '</span></div>' + paragraphs(s.t);
     if (s.v && s.v.length) h += renderVars(s.v, []) + '<div id="varbar" class="varbar hidden"><button class="btn sec small" id="vprev">→</button><button class="btn sec small" id="vnext">←</button><button class="btn sec small" id="vclose">✕ חזרה</button></div>';
     h += moveStrip(s);
     $('#sp').innerHTML = h;
@@ -1137,6 +1165,7 @@ function showSettings() {
 }
 
 /* ================= Boot ================= */
+BackNav.init();
 go('home');
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
