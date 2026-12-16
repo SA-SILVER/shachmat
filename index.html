@@ -582,31 +582,35 @@ function go(name, arg) {
   if (App.cleanup) { try { App.cleanup(); } catch (e) { /* ignore */ } App.cleanup = null; }
   App.screen = name; App.backFn = null; window.scrollTo(0, 0);
   ({ home: showHome, lessons: showLessons, lesson: showLesson, play: showPlay, practice: showPractice, settings: showSettings })[name](arg);
+  BackNav.sync(name);
 }
 function header(title, back) {
   return '<header class="top">' + (back ? '<button class="iconbtn" data-back aria-label="חזרה">→</button>' : '') + '<h1>' + esc(title) + '</h1></header>';
 }
 function bindBack(fn) { App.backFn = fn; const b = $('[data-back]'); if (b) b.onclick = fn; }
 
-/* The phone's "back" button moves inside the app. On the home screen the first press
-   only shows a note; a second press within a few seconds leaves the app. */
+/* The phone's "back" button works like a native Android app:
+   on an inner screen it goes to the previous screen, on the home screen it closes the app.
+   An extra history entry exists only while an inner screen is open. */
 const BackNav = {
-  armed: false, timer: null,
+  ignore: false,
   init() {
     if (!window.history || !history.pushState) return;
     history.replaceState({ capa: 'base' }, '');
-    history.pushState({ capa: 'trap' }, '');
     window.addEventListener('popstate', () => this.onBack());
   },
-  rearm() { history.pushState({ capa: 'trap' }, ''); },
+  trapped() { return !!(history.state && history.state.capa === 'trap'); },
+  // called after every screen change
+  sync(name) {
+    if (!window.history || !history.pushState) return;
+    if (name !== 'home' && !this.trapped()) history.pushState({ capa: 'trap' }, '');
+    else if (name === 'home' && this.trapped()) { this.ignore = true; history.back(); }
+  },
   onBack() {
+    if (this.ignore) { this.ignore = false; return; }
     const ov = document.querySelector('.overlay');
-    if (ov) { ov.remove(); this.rearm(); return; }
-    if (App.backFn) { const fn = App.backFn; this.rearm(); fn(); return; }
-    // home screen: the trap entry is gone now, so the next press leaves the app
-    toast('כדי לצאת, לחץ שוב על "הקודם"', 2500);
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => { if (history.state && history.state.capa === 'base') this.rearm(); }, 2500);
+    if (ov) { ov.remove(); this.sync(App.screen); return; }
+    if (App.backFn) App.backFn(); else go('home');
   },
 };
 
