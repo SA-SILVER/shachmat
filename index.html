@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#3b2f25">
@@ -24,6 +24,11 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Calibri,Carlito,"Segoe UI",system-ui,-apple-system,Arial,"Noto Sans Hebrew",sans-serif;font-size:17px;line-height:1.55;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit}
+/* the screen always fits the phone: no zoom, no sideways movement, no text selection on long press */
+html{overflow-x:hidden;touch-action:pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{overflow-x:hidden;max-width:100vw;overscroll-behavior-x:none;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.overlay,.sheet{overscroll-behavior:contain}
 .app{max-width:560px;margin:0 auto;padding:0 12px calc(env(safe-area-inset-bottom) + 16px)}
 header.top{display:flex;align-items:center;gap:8px;padding:10px 0 8px;position:sticky;top:0;background:var(--bg);z-index:5}
 header.top h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -694,6 +699,7 @@ function showLesson(arg) {
       const t = L.steps[j];
       if (t.bk !== s.bk || !t.s) continue;
       if (j > idx) break;
+      if (j === idx && t.k === 'quiz' && quizState) break; // do not show the answer before it is found
       items.push('<span class="' + (j === idx ? 'cur' : '') + '">' + esc(t.l.endsWith('...') && (items.length === 0) ? t.l : (t.l.endsWith('...') ? '' : t.l)) + figSan(t.s) + '</span>');
     }
     return items.length ? '<div class="movestrip">' + items.join(' ') + '</div>' : '';
@@ -1181,7 +1187,7 @@ function showSettings() {
 }
 
 /* ================= Version & updates ================= */
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 const Updater = {
   state: 'checking', remote: null,
   newer(a, b) { // is version a newer than b?
@@ -1227,6 +1233,10 @@ const Updater = {
     const g = document.getElementById('upd-go'); if (g) g.onclick = () => this.apply();
   },
 };
+
+/* no pinch zoom and no double-tap zoom (iOS ignores the viewport tag) */
+document.addEventListener('gesturestart', (ev) => ev.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (ev) => { if (ev.touches.length > 1) ev.preventDefault(); }, { passive: false });
 
 /* ================= Boot ================= */
 BackNav.init();

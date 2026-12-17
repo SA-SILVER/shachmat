@@ -1,6 +1,6 @@
 // Offline support: network first (short timeout), cached copy as fallback.
 // Only same-origin requests are handled; nothing is ever sent elsewhere.
-const CACHE = 'capablanca-chess-1.4';
+const CACHE = 'capablanca-chess-1.5';
 const FILES = ['./', './index.html', './book.js', './stockfish.js', './stockfish.wasm', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
