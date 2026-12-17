@@ -578,40 +578,49 @@ async function engineMove(fen, level) {
 }
 
 /* ================= Router / screens ================= */
-const App = { el: $('#app'), screen: null, cleanup: null };
-function go(name, arg) {
+const App = { el: $('#app'), screen: null, arg: null, cleanup: null, hist: [] };
+function go(name, arg, isBack) {
   if (App.cleanup) { try { App.cleanup(); } catch (e) { /* ignore */ } App.cleanup = null; }
-  App.screen = name; App.backFn = null; window.scrollTo(0, 0);
+  // remember the visited screens for the phone's back button (a lesson reopens at its saved step)
+  if (name === 'home') App.hist = [];
+  else if (!isBack && App.screen && App.screen !== name) {
+    const i = App.hist.findIndex((h) => h.name === name);
+    if (i >= 0) App.hist = App.hist.slice(0, i); // returning to a screen already on the way back
+    else {
+      const a = App.screen === 'lesson' && App.arg ? { id: App.arg.id } : App.arg;
+      App.hist = App.hist.slice(-19); App.hist.push({ name: App.screen, arg: a });
+    }
+  }
+  App.screen = name; App.arg = arg; App.backFn = null; window.scrollTo(0, 0);
   ({ home: showHome, lessons: showLessons, lesson: showLesson, play: showPlay, practice: showPractice, settings: showSettings })[name](arg);
-  BackNav.sync(name);
 }
 function header(title, back) {
   return '<header class="top">' + (back ? '<button class="iconbtn" data-back aria-label="חזרה">→</button>' : '') + '<h1>' + esc(title) + '</h1></header>';
 }
 function bindBack(fn) { App.backFn = fn; const b = $('[data-back]'); if (b) b.onclick = fn; }
 
-/* The phone's "back" button works like a native Android app:
-   on an inner screen it goes to the previous screen, on the home screen it closes the app.
-   An extra history entry exists only while an inner screen is open. */
+/* Back button (same behaviour as the "איפה הכסף" app): closes an open window, then goes back
+   through the screens that were visited, then to the home screen; leaving needs two presses in a row.
+   Chrome ignores history entries that were not added during a tap, so the guard entry is added on a tap. */
 const BackNav = {
-  ignore: false,
+  guard: false,
   init() {
     if (!window.history || !history.pushState) return;
-    history.replaceState({ capa: 'base' }, '');
+    const onUser = () => { if (!this.guard) { this.push(); this.guard = true; } };
+    document.addEventListener('pointerdown', onUser, true);
+    document.addEventListener('keydown', onUser, true);
     window.addEventListener('popstate', () => this.onBack());
   },
-  trapped() { return !!(history.state && history.state.capa === 'trap'); },
-  // called after every screen change
-  sync(name) {
-    if (!window.history || !history.pushState) return;
-    if (name !== 'home' && !this.trapped()) history.pushState({ capa: 'trap' }, '');
-    else if (name === 'home' && this.trapped()) { this.ignore = true; history.back(); }
-  },
+  push() { try { history.pushState({ capa: 1 }, ''); } catch (e) { /* ignore */ } },
   onBack() {
-    if (this.ignore) { this.ignore = false; return; }
+    this.guard = false;
     const ov = document.querySelector('.overlay');
-    if (ov) { ov.remove(); this.sync(App.screen); return; }
-    if (App.backFn) App.backFn(); else go('home');
+    if (ov) { ov.remove(); this.push(); return; }
+    const prev = App.hist.pop();
+    if (prev) { go(prev.name, prev.arg, true); this.push(); return; }
+    if (App.screen !== 'home') { go('home', undefined, true); this.push(); return; }
+    toast('כדי לצאת יש ללחוץ שוב "הקודם"', 2000); // no entry pushed now, so a second press leaves
+    setTimeout(() => { if (!this.guard) this.push(); }, 2200);
   },
 };
 
@@ -1172,7 +1181,7 @@ function showSettings() {
 }
 
 /* ================= Version & updates ================= */
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.4';
 const Updater = {
   state: 'checking', remote: null,
   newer(a, b) { // is version a newer than b?
