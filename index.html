@@ -30,6 +30,16 @@ body{overflow-x:hidden;max-width:100vw;overscroll-behavior-x:none;touch-action:p
 input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .overlay,.sheet{overscroll-behavior:contain}
 .app{max-width:560px;margin:0 auto;padding:0 12px calc(env(safe-area-inset-bottom) + 16px)}
+/* the page itself never moves: only the app's own area scrolls, inside a fixed frame */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+.app{height:100vh;height:100dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:none;-webkit-overflow-scrolling:touch}
+/* board screens fit the phone exactly: the board shrinks on short screens, and only the text box scrolls */
+.app.fit{display:flex;flex-direction:column;overflow:hidden;padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
+.app.fit>*{flex:none}
+.app.fit .boardwrap{max-width:min(520px,calc(100dvh - var(--rest,310px)))}
+.app.fit>#sp{flex:1 1 auto;min-height:90px;overflow-y:auto;overscroll-behavior:contain}
+.app.fit>.scrollpart{flex:1 1 auto;min-height:70px;overflow-y:auto;overscroll-behavior:contain}
+.app.fit.play{--rest:330px}.app.fit.prac{--rest:370px}
 header.top{display:flex;align-items:center;gap:8px;padding:10px 0 8px;position:sticky;top:0;background:var(--bg);z-index:5}
 header.top h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .iconbtn{border:1px solid var(--line);background:var(--panel);border-radius:10px;min-width:42px;height:42px;padding:0 10px;cursor:pointer;font-size:18px}
@@ -37,6 +47,9 @@ header.top h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;
 .btn.sec{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
 .btn.small{padding:7px 12px;font-size:15px;border-radius:10px}
 .btn:disabled{opacity:.45;cursor:default}
+/* every button can be tapped in an area of at least 48x48, even when it looks smaller */
+button{position:relative}
+button::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,48px);height:max(100%,48px);transform:translate(-50%,-50%)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
 .card h2{margin:0 0 6px;font-size:18px}
 .muted{color:var(--muted);font-size:15px}
@@ -584,20 +597,24 @@ async function engineMove(fen, level) {
 
 /* ================= Router / screens ================= */
 const App = { el: $('#app'), screen: null, arg: null, cleanup: null, hist: [] };
-function go(name, arg, isBack) {
+function go(name, arg, isBack, backY) {
   if (App.cleanup) { try { App.cleanup(); } catch (e) { /* ignore */ } App.cleanup = null; }
+  let restoreY = isBack ? backY || 0 : 0;
   // remember the visited screens for the phone's back button (a lesson reopens at its saved step)
   if (name === 'home') App.hist = [];
   else if (!isBack && App.screen && App.screen !== name) {
     const i = App.hist.findIndex((h) => h.name === name);
-    if (i >= 0) App.hist = App.hist.slice(0, i); // returning to a screen already on the way back
+    if (i >= 0) { restoreY = App.hist[i].y; App.hist = App.hist.slice(0, i); } // returning to a screen already on the way back
     else {
       const a = App.screen === 'lesson' && App.arg ? { id: App.arg.id } : App.arg;
-      App.hist = App.hist.slice(-19); App.hist.push({ name: App.screen, arg: a });
+      App.hist = App.hist.slice(-19); App.hist.push({ name: App.screen, arg: a, y: App.el.scrollTop });
     }
   }
-  App.screen = name; App.arg = arg; App.backFn = null; window.scrollTo(0, 0);
+  App.screen = name; App.arg = arg; App.backFn = null;
+  App.el.className = 'app' + (name === 'lesson' ? ' fit' : name === 'play' ? ' fit play' : name === 'practice' ? ' fit play prac' : '');
+  App.el.scrollTop = 0;
   ({ home: showHome, lessons: showLessons, lesson: showLesson, play: showPlay, practice: showPractice, settings: showSettings })[name](arg);
+  if (restoreY) App.el.scrollTop = restoreY; // back to the same place in the list
 }
 function header(title, back) {
   return '<header class="top">' + (back ? '<button class="iconbtn" data-back aria-label="חזרה">→</button>' : '') + '<h1>' + esc(title) + '</h1></header>';
@@ -611,6 +628,7 @@ const BackNav = {
   guard: false,
   init() {
     if (!window.history || !history.pushState) return;
+    try { history.scrollRestoration = 'manual'; } catch (e) { /* ignore */ }
     const onUser = () => { if (!this.guard) { this.push(); this.guard = true; } };
     document.addEventListener('pointerdown', onUser, true);
     document.addEventListener('keydown', onUser, true);
@@ -622,7 +640,7 @@ const BackNav = {
     const ov = document.querySelector('.overlay');
     if (ov) { ov.remove(); this.push(); return; }
     const prev = App.hist.pop();
-    if (prev) { go(prev.name, prev.arg, true); this.push(); return; }
+    if (prev) { go(prev.name, prev.arg, true, prev.y); this.push(); return; }
     if (App.screen !== 'home') { go('home', undefined, true); this.push(); return; }
     toast('כדי לצאת יש ללחוץ שוב "הקודם"', 2000); // no entry pushed now, so a second press leaves
     setTimeout(() => { if (!this.guard) this.push(); }, 2200);
@@ -683,7 +701,7 @@ function showLesson(arg) {
   let quizState = null, varState = null, autoplay = null;
   App.el.innerHTML = header(L.title, true) + '<div id="bd"></div><div class="steppanel" id="sp"></div>' +
     '<div class="nav"><button class="btn sec" id="prev">→ הקודם</button><button class="btn sec small" id="ff" title="נגן עד ההערה הבאה">⏩</button><button class="btn" id="next">הבא ←</button></div><div class="stepcount" id="sc"></div>';
-  const board = new Board($('#bd'), { onMove: (u) => onUserMove(u), onSwipe: (dir) => { if (dir === 'left') next(); else prev(); }, side: () => 'both' });
+  const board = new Board($('#bd'), { onMove: (u) => onUserMove(u), onSwipe: (dir) => { if (dir === 'right') next(); else prev(); }, side: () => 'both' });
   bindBack(() => go('lessons'));
   $('#prev').onclick = () => prev();
   $('#next').onclick = () => next();
@@ -876,7 +894,7 @@ GameSession.prototype.fenAt = function (k) { const g = new Game(this.start); for
 function playScreenHTML(title, goalHTML) {
   return header(title, true) + (goalHTML || '') + '<div class="status" id="st"></div><div id="bd"></div>' +
     '<div class="controls"><button class="btn sec" id="undo">↶ בטל</button><button class="btn sec" id="hint">💡 רמז</button><button class="btn sec" id="flip">⇅ הפוך</button><button class="btn" id="newg">חדש</button></div>' +
-    '<div class="movelist" id="ml"></div><div id="extra"></div>';
+    '<div class="scrollpart"><div class="movelist" id="ml"></div><div id="extra"></div></div>';
 }
 function wireSession(S, hooks) {
   const board = new Board($('#bd'), { onMove: (u) => userMove(u), side: () => S.color });
@@ -1084,7 +1102,7 @@ async function analyze(S, W) {
     W.board.render(); W.board.interactive = false;
     $('#st').innerHTML = 'אדום: מה ששיחקת · ירוק: המהלך הטוב יותר';
     $('#backcur').classList.remove('hidden');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    App.el.scrollTo({ top: 0, behavior: 'smooth' });
   });
   $('#backcur').onclick = () => { S.view = null; W.refresh(); $('#backcur').classList.add('hidden'); };
 }
@@ -1187,7 +1205,7 @@ function showSettings() {
 }
 
 /* ================= Version & updates ================= */
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 const Updater = {
   state: 'checking', remote: null,
   newer(a, b) { // is version a newer than b?
