@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#3b2f25">
 <link rel="manifest" href="manifest.json">
@@ -146,6 +146,7 @@ a{color:var(--accent)}
 </head>
 <body>
 <div class="app" id="app"></div>
+<script src="backup.js"></script>
 <script src="book.js"></script>
 <script>
 'use strict';
@@ -334,7 +335,7 @@ const Store = {
   load() {
     try { const raw = localStorage.getItem(KEY); if (raw) this.data = sanitize(JSON.parse(raw), this.data); } catch (e) { /* storage unavailable */ }
   },
-  save() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* ignore */ } },
+  save() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { toast('ההתקדמות לא נשמרה: אין מקום פנוי, או שהדפדפן חוסם שמירה', 5000); } Vault.changed(); },
 };
 function sanitize(d, def) {
   const out = JSON.parse(JSON.stringify(def));
@@ -666,7 +667,7 @@ function showHome() {
     '<button data-go="continue"><span class="ic">📖</span><span><b>' + (Store.data.last ? 'המשך ללמוד' : 'התחל ללמוד') + '</b><span class="muted">' + esc(nextL.title) + '</span></span></button>' +
     '<button data-go="lessons"><span class="ic">📚</span><span><b>כל השיעורים</b><span class="muted">פרקי הספר, ו־14 משחקים עם ההסברים של קפבלנקה</span></span></button>' +
     '<button data-go="play"><span class="ic">♟</span><span><b>משחק נגד המחשב</b><span class="muted">' + (Store.data.game && !Store.data.game.over ? 'יש משחק פתוח – המשך' : '10 רמות, עם רמזים וניתוח אחרי המשחק') + (st.games ? ' · ' + st.wins + ' ניצחונות, ' + st.draws + ' תיקו, ' + st.losses + ' הפסדים' : '') + '</span></span></button>' +
-    '<button data-go="settings"><span class="ic">⚙️</span><span><b>הגדרות וגיבוי</b><span class="muted">תצוגה, שמירת גיבוי ושחזור</span></span></button>' +
+    '<button data-go="settings"><span class="ic">⚙️</span><span><b>הגדרות וגיבוי</b><span class="muted">' + (Vault.state().cls === 'bad' ? 'הגיבוי האוטומטי לא פעיל' : 'תצוגה, גיבוי ושחזור') + '</span></span></button>' +
     '</div>' +
     '<div class="card small" id="ver"></div>';
   App.el.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => {
@@ -1170,10 +1171,11 @@ function showSettings() {
     '<div class="card"><h2>תצוגה</h2><div class="muted">ערכת צבעים</div><div class="opts" id="th">' +
     [['auto', 'אוטומטי'], ['light', 'בהיר'], ['dark', 'כהה']].map(([k, t]) => '<button data-t="' + k + '" class="' + (s.theme === k ? 'on' : '') + '">' + t + '</button>').join('') +
     '</div><div class="opts"><button id="coords" class="' + (s.coords ? 'on' : '') + '">קואורדינטות על הלוח</button></div></div>' +
-    '<div class="card"><h2>גיבוי ושחזור</h2><p class="muted">ההתקדמות נשמרת רק בדפדפן במכשיר הזה. אם מנקים את נתוני האתר בדפדפן, היא נמחקת. כדאי לשמור מדי פעם קובץ גיבוי. בעזרתו אפשר גם להעביר את ההתקדמות למכשיר אחר.</p>' +
+    '<div class="card"><h2>גיבוי ושחזור</h2><p class="muted">ההתקדמות נשמרת בדפדפן במכשיר הזה. פעמיים מגבים אותה לבד: עותק נעול בגיטהאב, וקובץ בתיקיית ההורדות.</p><p>' + esc(Vault.state().gh) + '<br><span class="muted">' + esc(Vault.state().file) + '</span></p>' +
+    '<div class="nav">' + (Vault.connected() ? '<button class="btn" id="auto">שחזור מהגיבוי האוטומטי</button>' : '<a class="btn" href="../attendance/">לחיבור, באפליקציית הנוכחות</a>') + '</div><div id="autolist"></div>' +
     '<div class="nav"><button class="btn" id="exp">שמירת גיבוי</button><button class="btn sec" id="imp">טעינת גיבוי</button></div><input type="file" id="file" accept="application/json,.json" class="hidden"></div>' +
     '<div class="card"><h2>איפוס</h2><div class="nav"><button class="btn sec" id="reset">מחיקת כל ההתקדמות</button></div></div>' +
-    '<div class="card small"><h2>על האפליקציה</h2><p>גרסה ' + esc(APP_VERSION) + '</p><p>התוכן מבוסס על "Chess Fundamentals" של ח. ר. קפבלנקה (1921). הספר נמצא בנחלת הכלל, והטקסט כאן הוא תרגום ועיבוד לעברית. מהלכי הספר הומרו מהכתיב התיאורי לכתיב האלגברי ונבדקו אוטומטית.</p><p>מנוע המשחק: Stockfish (רישיון GPL-3). כל החישובים נעשים במכשיר עצמו. האפליקציה לא שולחת שום מידע לשום מקום.</p></div>';
+    '<div class="card small"><h2>על האפליקציה</h2><p>גרסה ' + esc(APP_VERSION) + '</p><p>התוכן מבוסס על "Chess Fundamentals" של ח. ר. קפבלנקה (1921). הספר נמצא בנחלת הכלל, והטקסט כאן הוא תרגום ועיבוד לעברית. מהלכי הספר הומרו מהכתיב התיאורי לכתיב האלגברי ונבדקו אוטומטית.</p><p>מנוע המשחק: Stockfish (רישיון GPL-3). כל החישובים נעשים במכשיר עצמו. החוצה יוצא רק הגיבוי הנעול, למאגר הפרטי שלך.</p></div>';
   bindBack(() => go('home'));
   App.el.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { s.theme = b.dataset.t; Store.save(); applyTheme(); showSettings(); });
   $('#coords').onclick = () => { s.coords = !s.coords; Store.save(); showSettings(); };
@@ -1182,6 +1184,17 @@ function showSettings() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
     a.download = 'chess-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  };
+  if ($('#auto')) $('#auto').onclick = async () => {
+    const box = $('#autolist'); box.innerHTML = '<p class="muted">מחפש גיבויים…</p>';
+    let l; try { l = await Vault.list(); } catch (e) { box.innerHTML = '<p class="muted">לא הצלחתי לקרוא את הגיבויים. כדאי לבדוק את החיבור לאינטרנט.</p>'; return; }
+    box.innerHTML = l.length ? '<div class="nav" style="flex-wrap:wrap">' + l.map((x, i) => '<button class="btn sec" data-av="' + i + '">' + esc(x.label) + '</button>').join('') + '</div>' : '<p class="muted">עוד אין גיבוי אוטומטי בגיטהאב.</p>';
+    box.querySelectorAll('[data-av]').forEach((b) => b.onclick = async () => {
+      let d; try { d = await Vault.unlock(l[+b.dataset.av].file); } catch (e) { toast('הגיבוי הזה ננעל בסיסמה אחרת'); return; }
+      const c = sanitize(d, Store.data), n = (x) => Object.values(x.done).filter(Boolean).length;
+      if (!confirm('לשחזר? בגיבוי ' + n(c) + ' שיעורים שהושלמו, ובמכשיר ' + n(Store.data) + '.')) return;
+      Store.data = c; Store.save(); toast('הגיבוי שוחזר ✓'); go('home');
+    });
   };
   $('#imp').onclick = () => $('#file').click();
   $('#file').onchange = (e) => {
@@ -1205,7 +1218,7 @@ function showSettings() {
 }
 
 /* ================= Version & updates ================= */
-const APP_VERSION = '1.6';
+const APP_VERSION = '1.7';
 const Updater = {
   state: 'checking', remote: null,
   newer(a, b) { // is version a newer than b?
@@ -1229,7 +1242,7 @@ const Updater = {
   async apply() {
     this.state = 'updating'; this.render();
     try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) { /* ignore */ }
-    try { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } catch (e) { /* ignore */ }
+    try { const ks = await caches.keys(); await Promise.all(ks.filter((k) => k.startsWith('capablanca-chess-')).map((k) => caches.delete(k))); } catch (e) { /* ignore */ }
     location.reload();
   },
   html() {
@@ -1257,6 +1270,11 @@ document.addEventListener('gesturestart', (ev) => ev.preventDefault(), { passive
 document.addEventListener('touchmove', (ev) => { if (ev.touches.length > 1) ev.preventDefault(); }, { passive: false });
 
 /* ================= Boot ================= */
+Vault.init({
+  app: 'shachmat', name: 'שחמט',
+  get: () => { const d = Store.data; return Object.keys(d.done).length || Object.keys(d.pos).length || Object.keys(d.quiz).length || d.stats.games || d.game ? d : null; },
+  wrap: (d) => ({ app: 'capablanca-chess', v: 1, data: d }),
+});
 BackNav.init();
 go('home');
 Updater.check();
