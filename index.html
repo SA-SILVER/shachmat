@@ -1171,8 +1171,8 @@ function showSettings() {
     '<div class="card"><h2>תצוגה</h2><div class="muted">ערכת צבעים</div><div class="opts" id="th">' +
     [['auto', 'אוטומטי'], ['light', 'בהיר'], ['dark', 'כהה']].map(([k, t]) => '<button data-t="' + k + '" class="' + (s.theme === k ? 'on' : '') + '">' + t + '</button>').join('') +
     '</div><div class="opts"><button id="coords" class="' + (s.coords ? 'on' : '') + '">קואורדינטות על הלוח</button></div></div>' +
-    '<div class="card"><h2>גיבוי ושחזור</h2><p class="muted">ההתקדמות נשמרת בדפדפן במכשיר הזה. פעמיים מגבים אותה לבד: עותק נעול בגיטהאב, וקובץ בתיקיית ההורדות.</p><p>' + esc(Vault.state().gh) + '<br><span class="muted">' + esc(Vault.state().file) + '</span></p>' +
-    '<div class="nav">' + (Vault.connected() ? '<button class="btn" id="auto">שחזור מהגיבוי האוטומטי</button>' : '<a class="btn" href="../attendance/">לחיבור, באפליקציית הנוכחות</a>') + '</div><div id="autolist"></div>' +
+    '<div class="card"><h2>גיבוי ושחזור</h2><p class="muted">ההתקדמות נשמרת בדפדפן במכשיר הזה. פעמיים מגבים אותה לבד: עותק נעול בגיטהאב, וקובץ במכשיר.</p><p>' + esc(Vault.state().gh) + '<br><span class="muted">' + esc(Vault.state().file) + '</span></p>' +
+    '<div class="nav">' + (Vault.connected() ? '<button class="btn" id="auto">שחזור מהגיבוי האוטומטי</button>' : '<a class="btn" href="../attendance/">לחיבור, באפליקציית הנוכחות</a>') + '</div><div id="autolist"></div><div id="vfile">' + Vault.fileHtml('btn sec', 'muted') + '</div>' +
     '<div class="nav"><button class="btn" id="exp">שמירת גיבוי</button><button class="btn sec" id="imp">טעינת גיבוי</button></div><input type="file" id="file" accept="application/json,.json" class="hidden"></div>' +
     '<div class="card"><h2>איפוס</h2><div class="nav"><button class="btn sec" id="reset">מחיקת כל ההתקדמות</button></div></div>' +
     '<div class="card small"><h2>על האפליקציה</h2><p>גרסה ' + esc(APP_VERSION) + '</p><p>התוכן מבוסס על "Chess Fundamentals" של ח. ר. קפבלנקה (1921). הספר נמצא בנחלת הכלל, והטקסט כאן הוא תרגום ועיבוד לעברית. מהלכי הספר הומרו מהכתיב התיאורי לכתיב האלגברי ונבדקו אוטומטית.</p><p>מנוע המשחק: Stockfish (רישיון GPL-3). כל החישובים נעשים במכשיר עצמו. החוצה יוצא רק הגיבוי הנעול, למאגר הפרטי שלך.</p></div>';
@@ -1218,7 +1218,7 @@ function showSettings() {
 }
 
 /* ================= Version & updates ================= */
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 const Updater = {
   state: 'checking', remote: null,
   newer(a, b) { // is version a newer than b?
@@ -1274,6 +1274,8 @@ Vault.init({
   app: 'shachmat', name: 'שחמט',
   get: () => { const d = Store.data; return Object.keys(d.done).length || Object.keys(d.pos).length || Object.keys(d.quiz).length || d.stats.games || d.game ? d : null; },
   wrap: (d) => ({ app: 'capablanca-chess', v: 1, data: d }),
+  measure: (f) => { const d = (f && f.data) || f, n = (x) => Object.values(x || {}).filter(Boolean).length; return n(d.done) * 10 + n(d.pos) + n(d.quiz) + ((d.stats || {}).games || 0); }, shrink: .9,
+  say: (t) => toast(t, 5000), redraw: () => { if ($('#vfile')) go('settings'); },
 });
 BackNav.init();
 go('home');

@@ -4,7 +4,9 @@
       file goes to the owner's PRIVATE data repository. The connection (access key + lock key) is
       set up once, in the attendance app, and is read from this browser's storage. Each device keeps
       seven files, one per weekday, so a damaged day never replaces the good ones.
-   2. A file in the downloads folder: at most one a day, after the first tap, only if something changed.
+   2. A file on the device. Once the user has picked a fixed file, that one file is rewritten on every
+      opening and after every change. Until then (or where the browser can't do that): a new file in the
+      downloads, at most one a day, only if something changed.
    An empty app never writes a backup. Nothing readable ever leaves the device. */
 (() => {
 'use strict';
@@ -97,39 +99,122 @@ async function list() {
 
 /* ---- the file in the downloads folder ---- */
 async function toFile() {
+  if (fixed) return toFixed(false);
   const obj = o.get(); if (!obj || (o.lockedFile && !cfg())) return;
   const text = JSON.stringify(obj), sig = sigOf(o.sig ? o.sig() : text);
   if (sig === st.fileSig || (st.fileAt && new Date(st.fileAt).toDateString() === new Date().toDateString())) return;
+  await download(text, obj); st.fileSig = sig; st.fileAt = Date.now(); keep();
+}
+async function download(text, obj) {
   const body = o.lockedFile ? await lock(text) : JSON.stringify(o.wrap ? o.wrap(obj) : obj), d = new Date(), a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([body], {type: 'application/json'}));
   a.download = `גיבוי ${o.name} ${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()} ${two(d.getHours())}.${two(d.getMinutes())}.json`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  st.fileSig = sig; st.fileAt = Date.now(); keep();
+}
+
+/* ---- one fixed file, rewritten every time ----
+   A download can never replace an older file, so the user picks a file once and the browser remembers it.
+   Before writing, the file is read: if it holds more than the app does now, it is left alone. */
+const CAN_PICK = 'showSaveFilePicker' in window;
+let fixed = null, fBusy = false, fAgain = false, fDone = false, fAsked = false, fNote = '', fTimer = 0;
+const NOTES = {denied: 'לא ניתן אישור, ולכן הקובץ לא עודכן', wait: 'הקובץ יתעדכן אחרי אישור בדפדפן', more: 'הקובץ לא נדרס, כי יש בו יותר מידע מאשר באפליקציה. אם משהו נמחק בטעות, משחזרים ממנו',
+  other: 'הקובץ לא נדרס, כי הוא נעול בסיסמה אחרת', gone: 'הקובץ נמחק או הועבר. צריך לבחור שוב', failed: 'עדכון הקובץ נכשל. צריך לבחור שוב'};
+const handles = (mode, run) => new Promise((res, rej) => {
+  const q = indexedDB.open('vault-files', 1);
+  q.onupgradeneeded = () => q.result.createObjectStore('h'); q.onerror = () => rej(q.error);
+  q.onsuccess = () => { const t = q.result.transaction('h', mode), r = run(t.objectStore('h'));
+    t.oncomplete = () => { q.result.close(); res(r.result); }; t.onerror = () => { q.result.close(); rej(t.error); }; };
+});
+const plain = obj => o.wrap ? o.wrap(obj) : obj;
+async function toFixed(force) {
+  if (!fixed || !o) return false;
+  if (fBusy) { fAgain = true; return false; }
+  const obj = o.get(); if (!obj || (o.lockedFile && !cfg())) return false;      // empty: never written
+  const text = JSON.stringify(obj), sig = sigOf(o.sig ? o.sig() : text);
+  if (!force && fDone && sig === st.fileSig) return true;
+  fBusy = true; let ok = false;
+  try {
+    if (await fixed.queryPermission({mode: 'readwrite'}) !== 'granted') {
+      // asked only right after a tap, once per opening. A child is never asked: until a parent allows it
+      // from the backup screen, a separate file is saved at most once a week, so a local copy still exists
+      if (!force && o.quiet) {
+        fNote = 'wait';
+        if (sig !== st.fileSig && sig !== st.dlSig && Date.now() - Math.max(st.dlAt || 0, st.fileAt || 0) > 7 * DAY && (!navigator.userActivation || navigator.userActivation.isActive)) { await download(text, obj); st.dlSig = sig; st.dlAt = Date.now(); }
+        return false;
+      }
+      if (!force && (fAsked || (navigator.userActivation && !navigator.userActivation.isActive))) return false;
+      fAsked = true;
+      if (await fixed.requestPermission({mode: 'readwrite'}) !== 'granted') { fNote = 'denied'; return false; }
+    }
+    const was = await (await fixed.getFile()).text();
+    if (!force && was) {
+      let old = null; try { old = JSON.parse(was); } catch { /* not a backup: nothing to protect */ }
+      if (isLocked(old)) { try { old = await unlock(old); } catch { fNote = 'other'; return false; } }
+      let a = 0; try { a = old && o.measure ? o.measure(old) || 0 : 0; } catch { a = 0; }
+      if (a && o.measure(plain(obj)) < a * (o.shrink || 1)) { fNote = 'more'; return false; }
+    }
+    const w = await fixed.createWritable();
+    await w.write(o.lockedFile ? await lock(text) : JSON.stringify(plain(obj))); await w.close();
+    st.fileSig = sig; st.fileAt = Date.now(); fDone = true; fNote = ''; ok = true;
+  } catch (e) { fNote = e && e.name === 'NotFoundError' ? 'gone' : 'failed'; }
+  finally { fBusy = false; keep(); if (fAgain) { fAgain = false; soon(); } }
+  return ok;
+}
+const soon = (ms = 800) => { if (!fixed) return; clearTimeout(fTimer); fTimer = setTimeout(() => toFixed(false), ms); };
+/* Returns a sentence for the screen, or '' when the user closed the window. */
+async function pickFile() {
+  if (!CAN_PICK) return 'הדפדפן הזה לא מאפשר לדרוס קובץ קיים';
+  if (!o.get()) return 'אין עדיין נתונים לגבות. קודם משחזרים או מתחילים, ואז בוחרים קובץ';
+  if (o.lockedFile && !cfg()) return 'קודם מחברים את הגיבוי לגיטהאב, כי הקובץ ננעל באותה סיסמה';
+  let h; try { h = await showSaveFilePicker({id: 'gibui-' + o.app, suggestedName: `גיבוי אוטומטי ${o.name}.json`, startIn: 'downloads', types: [{description: 'גיבוי ' + o.name, accept: {'application/json': ['.json']}}]}); }
+  catch (e) { return e && e.name === 'AbortError' ? '' : 'לא ניתן לשמור במקום הזה. כדאי לבחור תיקייה אחרת'; }
+  fixed = h; fDone = fAsked = false; fNote = '';
+  try { await handles('readwrite', s => s.put(h, o.app)); } catch { /* works until the app is closed */ }
+  return await toFixed(true) ? 'מעכשיו הקובץ הזה מתעדכן לבד ✓' : (NOTES[fNote] || NOTES.failed);
+}
+/* The part of the backup screen that deals with the file; the buttons carry data-vf. */
+function fileHtml(btn, note) {
+  const p = t => `<p class="${note || ''}">${t}</p>`, b = (act, t) => `<button type="button" class="${btn}" data-vf="${act}">${t}</button>`;
+  if (fixed) return p(`קובץ קבוע: <b>${String(fixed.name).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)}</b>. ${o.quiet ? 'מתעדכן לבד אם הדפדפן מרשה, או בלחיצה כאן' : 'מתעדכן בכל כניסה ואחרי כל שינוי'}, ודורס את הגרסה הקודמת.${fNote ? `<br><b>${NOTES[fNote]}.</b>` : ''}`)
+    + (fNote === 'more' || fNote === 'other' ? b('force', 'לדרוס את הקובץ בכל זאת') : fNote === 'denied' || fNote === 'wait' ? b('now', 'עדכון הקובץ עכשיו') : '') + b('pick', 'החלפת הקובץ הקבוע');
+  if (o.lockedFile && !cfg()) return '';
+  if (CAN_PICK) return p('עד שבוחרים קובץ קבוע נשמר קובץ חדש פעם ביום. אחרי הבחירה מתעדכן תמיד אותו קובץ.') + b('pick', 'בחירת קובץ גיבוי קבוע');
+  return p('הדפדפן הזה לא מאפשר לדרוס קובץ קיים, ולכן נשמר קובץ חדש פעם ביום.' + (navigator.brave ? ' ב-Brave מפעילים את זה פעם אחת: מעתיקים לשורת הכתובת <bdi style="overflow-wrap:anywhere">brave://flags/#file-system-access-api</bdi>, בוחרים Enabled ומפעילים את הדפדפן מחדש.' : ''));
+}
+async function fileClick(act) {
+  const msg = act === 'pick' ? await pickFile() : await toFixed(true) ? 'הקובץ עודכן ✓' : (NOTES[fNote] || NOTES.failed);
+  if (msg && o.say) o.say(msg);
+  if (o.redraw) o.redraw();
 }
 
 const WHY = {net: 'אין חיבור, יגובה כשיחזור', auth: 'מפתח הגישה פג או לא תקין. מחברים מחדש באפליקציית הנוכחות', forbidden: 'למפתח הגישה אין הרשאה למאגר הנתונים'};
 window.Vault = {
   /* opts: app (short id), name (Hebrew), get() -> the data or null when empty, sig() -> text that changes only with the data,
-     lockedFile (true: the downloaded file is locked too), wrap(data) -> an unlocked file's content, onState() */
+     lockedFile (true: the downloaded file is locked too), wrap(data) -> an unlocked file's content, onState(),
+     measure(file content) -> how much is in it (a fixed file holding more is not overwritten; shrink: the part that may go, 0-1),
+     quiet (never ask for permission outside the backup screen), say(text), redraw() */
   init(opts) {
     o = opts; st = read('vault-' + o.app) || {}; if (!/^[a-z0-9]{6,}$/.test(st.dev || '')) st.dev = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b % 36).toString(36)).join('');
     keep(); if (started) return; started = true;
     later(1500);
+    if (CAN_PICK) handles('readonly', s => s.get(o.app)).then(h => { if (h) { fixed = h; soon(); keep(); } }).catch(() => {});
+    document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-vf]'); if (b) fileClick(b.dataset.vf).catch(() => {}); });
     document.addEventListener('click', () => setTimeout(() => toFile().catch(() => {}), 1200), {capture: true});
-    document.addEventListener('visibilitychange', () => { if (document.hidden) upload(true); else later(1500); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) upload(true); else { later(1500); fDone = fAsked = false; if (fNote === 'denied') fNote = ''; soon(); } });
     addEventListener('online', () => later(500));
   },
-  changed() { if (started) later(20000); },
+  changed() { if (started) { later(20000); soon(2500); } },
+  fileHtml,
   connected: () => !!cfg(), now: () => upload(true), list, unlock, isLocked,
   /* what to show: cls ok / mid / bad, and one plain sentence */
   state() {
-    const file = st.fileAt ? `קובץ אחרון בהורדות: ${when(st.fileAt)}` : 'עדיין אין קובץ בהורדות';
+    const file = fixed ? (fNote ? 'קובץ במכשיר: ' + NOTES[fNote] : st.fileAt ? `קובץ קבוע: ${when(st.fileAt)}` : 'הקובץ הקבוע עוד לא עודכן') : st.fileAt ? `קובץ אחרון בהורדות: ${when(st.fileAt)}` : 'עדיין אין קובץ בהורדות';
     if (!cfg()) return {cls: 'bad', gh: 'הגיבוי לגיטהאב לא מחובר. מחברים פעם אחת באפליקציית הנוכחות, וזה פועל בכל האפליקציות', file};
     if (busy) return {cls: 'mid', gh: 'מגבה לגיטהאב...', file};
     if (err && err !== 'net') return {cls: 'bad', gh: 'הגיבוי לגיטהאב נעצר: ' + (WHY[err] || WHY.net), file};
     if (st.ghAt && Date.now() - st.ghAt > 14 * DAY && err) return {cls: 'bad', gh: `לא גובה לגיטהאב מאז ${when(st.ghAt)}`, file};
     if (err) return {cls: 'mid', gh: WHY.net + (st.ghAt ? ` · אחרון: ${when(st.ghAt)}` : ''), file};
-    return st.ghAt ? {cls: 'ok', gh: `גובה לגיטהאב: ${when(st.ghAt)}`, file} : {cls: 'mid', gh: 'עדיין לא גובה לגיטהאב', file};
+    return st.ghAt ? {cls: fixed && fNote && fNote !== 'wait' ? 'mid' : 'ok', gh: `גובה לגיטהאב: ${when(st.ghAt)}`, file} : {cls: 'mid', gh: 'עדיין לא גובה לגיטהאב', file};
   },
 };
 })();
